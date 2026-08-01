@@ -1,0 +1,24 @@
+{
+  "showSlug": "phoenix-lands-stage-2026",
+  "artist": "RÜFÜS DU SOL",
+  "venue": "Outside Lands 2026",
+  "stage": "Lands End",
+  "source": "JamBase-compatible local fallback",
+  "songs": [
+    { "order": 1, "title": "Inhale / Brighter", "minutes": 6, "lighting": "build" },
+    { "order": 2, "title": "Next to Me", "minutes": 4.5, "lighting": "drop" },
+    { "order": 3, "title": "Lately", "minutes": 5, "lighting": "steady" },
+    { "order": 4, "title": "On My Knees", "minutes": 5.5, "lighting": "strobe" },
+    { "order": 5, "title": "Pressure", "minutes": 4.5, "lighting": "drop" },
+    { "order": 6, "title": "No Place", "minutes": 6, "lighting": "build" },
+    { "order": 7, "title": "Treat You Better", "minutes": 5, "lighting": "steady" },
+    { "order": 8, "title": "Underwater", "minutes": 5.5, "lighting": "drop" },
+    { "order": 9, "title": "Music Is Better / Be With You", "minutes": 6.5, "lighting": "strobe" },
+    { "order": 10, "title": "Alive", "minutes": 5, "lighting": "drop" },
+    { "order": 11, "title": "New Sky / Take Me", "minutes": 6, "lighting": "build" },
+    { "order": 12, "title": "Sundream / Make It Happen", "minutes": 5.5, "lighting": "blackout" },
+    { "order": 13, "title": "You Were Right", "minutes": 4.5, "lighting": "drop" },
+    { "order": 14, "title": "Innerbloom", "minutes": 9.5, "lighting": "build" }
+  ]
+}
+
