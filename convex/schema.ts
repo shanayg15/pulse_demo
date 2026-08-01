@@ -1,0 +1,126 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+const source = v.union(v.literal("band"), v.literal("phone"), v.literal("sim"));
+
+export default defineSchema({
+  shows: defineTable({
+    slug: v.string(),
+    artist: v.string(),
+    venue: v.string(),
+    stage: v.string(),
+    startedAt: v.number(),
+    endedAt: v.optional(v.number()),
+    jambaseId: v.optional(v.string()),
+    isLive: v.boolean(),
+  }).index("by_slug", ["slug"]),
+
+  songs: defineTable({
+    showId: v.id("shows"),
+    order: v.number(),
+    title: v.string(),
+    startAt: v.number(),
+    endAt: v.number(),
+    lightingNote: v.optional(v.string()),
+  })
+    .index("by_show", ["showId"])
+    .index("by_show_time", ["showId", "startAt"]),
+
+  sessions: defineTable({
+    key: v.string(),
+    showId: v.id("shows"),
+    deviceId: v.string(),
+    source,
+    displayName: v.optional(v.string()),
+    startedAt: v.number(),
+    lastSeenAt: v.number(),
+    peakScore: v.number(),
+    peakAt: v.optional(v.number()),
+    totalJumps: v.number(),
+    readingCount: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_show", ["showId"])
+    .index("by_show_peak", ["showId", "peakScore"]),
+
+  readings: defineTable({
+    sessionId: v.id("sessions"),
+    showId: v.id("shows"),
+    t: v.number(),
+    vt: v.number(),
+    seq: v.number(),
+    energy: v.number(),
+    swing: v.number(),
+    jumps: v.number(),
+    sway: v.number(),
+    light: v.number(),
+    score: v.number(),
+  })
+    .index("by_session_time", ["sessionId", "t"])
+    .index("by_show_time", ["showId", "t"]),
+
+  songStats: defineTable({
+    showId: v.id("shows"),
+    songId: v.id("songs"),
+    fanCount: v.number(),
+    avgEnergy: v.number(),
+    peakEnergy: v.number(),
+    avgSwing: v.number(),
+    jumpsPerFan: v.number(),
+    avgLight: v.number(),
+    lightCorrelation: v.number(),
+    score: v.number(),
+  })
+    .index("by_show", ["showId"])
+    .index("by_show_score", ["showId", "score"]),
+
+  aiCache: defineTable({
+    kind: v.union(v.literal("recap"), v.literal("setAnalysis"), v.literal("card")),
+    refKey: v.string(),
+    model: v.string(),
+    json: v.optional(v.string()),
+    imageStorageId: v.optional(v.id("_storage")),
+    createdAt: v.number(),
+    status: v.union(v.literal("pending"), v.literal("ready"), v.literal("failed")),
+    error: v.optional(v.string()),
+  }).index("by_kind_ref", ["kind", "refKey"]),
+
+  songBoundaries: defineTable({
+    showId: v.id("shows"),
+    songId: v.id("songs"),
+    at: v.number(),
+    source: v.union(v.literal("mic"), v.literal("operator"), v.literal("scheduled")),
+    confidence: v.optional(v.number()),
+    evidence: v.optional(v.string()),
+  }).index("by_show_time", ["showId", "at"]),
+
+  demoControl: defineTable({
+    showId: v.id("shows"),
+    state: v.union(
+      v.literal("idle"),
+      v.literal("recording"),
+      v.literal("paused"),
+      v.literal("stopped"),
+    ),
+    startedAt: v.optional(v.number()),
+    pausedAt: v.optional(v.number()),
+    totalPausedMs: v.number(),
+    timeScale: v.number(),
+    virtualStartAt: v.number(),
+    simFans: v.number(),
+    lastTickAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_show", ["showId"]),
+
+  deviceHeartbeats: defineTable({
+    deviceId: v.string(),
+    source,
+    lastSeenAt: v.number(),
+    lastSeq: v.number(),
+    lastEnergy: v.number(),
+    lastLight: v.number(),
+    packetsTotal: v.number(),
+    rttMs: v.optional(v.number()),
+  }).index("by_device", ["deviceId"]),
+});
+
