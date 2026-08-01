@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from "react";
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { ShareCard } from "../components/ShareCard";
 import { SongTable, type FanSongRow } from "../components/SongTable";
 import { Trace } from "../components/Trace";
 import { Badge, Eyebrow, Metric, Panel, Skeleton } from "../components/ui";
+import { parseFanRecap } from "../lib/ai";
 import { formatClock, formatDuration, formatTime } from "../lib/format";
 
 function fallbackStory(peak: { light: number; secondsIntoSong: number; song: { title: string } | null } | null) {
@@ -34,16 +35,23 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
   const peak = useQuery(api.sessions.peakMomentByKey, { key: sessionKey });
   const setlist = useQuery(api.shows.setlist, session?.showId ? { showId: session.showId } : "skip");
   const control = useQuery(api.demo.byShow, session?.showId ? { showId: session.showId } : "skip");
+  const recapCache = useQuery(api.aiData.cache, { kind: "recap", refKey: sessionKey });
+  const regenerateRecap = useAction(api.ai.generateRecap);
   const [scrubT, setScrubT] = useState<number>();
+  const [regenerating, setRegenerating] = useState(false);
   const traceRef = useRef<HTMLElement>(null);
 
-  const persona = useMemo(() => archetype(
+  const fallbackPersona = useMemo(() => archetype(
     session?.totalJumps ?? 0,
     session?.startedAt ?? 0,
     session?.show?.startedAt ?? 0,
     trace ?? [],
   ), [session?.startedAt, session?.show?.startedAt, session?.totalJumps, trace]);
-  const narrative = fallbackStory(peak ?? null);
+  const recap = parseFanRecap(recapCache?.json);
+  const persona = recap ? { name: recap.archetype.toUpperCase(), reason: recap.archetype_reason } : fallbackPersona;
+  const narrative = recap?.peak_narrative ?? fallbackStory(peak ?? null);
+  const aiPending = recapCache?.status === "pending";
+  const debug = new URLSearchParams(window.location.search).get("debug") === "1";
   const peakTime = peak ? formatTime(peak.t) : "—";
   const lightMetric = peak?.song?.lightingNote === "blackout" || peak?.light !== undefined && peak.light < 0.15
     ? { label: "DARK", value: "2", unit: "s" }
@@ -53,7 +61,7 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
       ? { label: "PEAK LIGHT", value: peak.light.toFixed(2) }
       : { label: "LIGHT", value: peak?.light.toFixed(2) ?? "—" };
 
-  if (session === undefined || trace === undefined || songs === undefined || peak === undefined) {
+  if (session === undefined || trace === undefined || songs === undefined || peak === undefined || recapCache === undefined) {
     return <main className="page"><div className="shell"><Skeleton lines={5} /></div></main>;
   }
   if (session === null) {
@@ -89,7 +97,10 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
       <header className="topbar">
         <a className="wordmark" href="/">PULSE</a>
         <div className="topbar__context">{session.show?.stage?.toUpperCase()} · SUN AUG 9</div>
-        <button className="button button--quiet" type="button" onClick={() => document.querySelector(".share-card")?.scrollIntoView({ behavior: "smooth" })}>Share</button>
+        <div className="fan-actions">
+          {debug ? <button className="button button--quiet" type="button" disabled={regenerating} onClick={async () => { setRegenerating(true); try { await regenerateRecap({ sessionKey }); } finally { setRegenerating(false); } }}>{regenerating ? "Generating…" : "Regenerate"}</button> : null}
+          <button className="button button--quiet" type="button" onClick={() => document.querySelector(".share-card")?.scrollIntoView({ behavior: "smooth" })}>Share</button>
+        </div>
       </header>
 
       <div className="shell">
@@ -102,7 +113,7 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
             <p className="peak-caption">{peak ? `${formatClock(peak.secondsIntoSong)} into · ${peak.song?.title ?? "the set"}` : "Peak pending"}</p>
           </div>
           <div className="peak-story">
-            <p>{narrative}</p>
+            {aiPending ? <div className="ai-copy-skeleton"><span /><span /><span /></div> : <>{recap ? <Eyebrow>{recap.headline}</Eyebrow> : null}<p>{narrative}</p></>}
             <div className="metric-grid">
               <Metric label="Body" value={peak?.energy.toFixed(2) ?? "—"} />
               <Metric label="Swing" value={Math.round(peak?.swing ?? 0)} unit="°/s" />
@@ -140,13 +151,12 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
           <div className="fan-aside">
             <Panel>
               <Eyebrow>Your archetype</Eyebrow>
-              <h2>{persona.name}</h2>
-              <p>{persona.reason}</p>
+              {aiPending ? <div className="ai-copy-skeleton"><span /><span /></div> : <><h2>{persona.name}</h2><p>{persona.reason}</p></>}
             </Panel>
             <ShareCard
               peakTime={peakTime}
               song={peak?.song?.title ?? "Your night"}
-              shareLine={`My body peaked during ${peak?.song?.title ?? "the set"}.`}
+              shareLine={recap?.share_line ?? `My body peaked during ${peak?.song?.title ?? "the set"}.`}
               points={trace}
             />
           </div>

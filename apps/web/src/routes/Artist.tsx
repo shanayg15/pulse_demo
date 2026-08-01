@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { ArtistSongTable, type ArtistSongRow } from "../components/ArtistSongTable";
 import { CueList, type Cue } from "../components/CueList";
+import { FindingList } from "../components/FindingList";
 import { Trace } from "../components/Trace";
 import { Eyebrow, Panel, Skeleton } from "../components/ui";
+import { parseSetAnalysis } from "../lib/ai";
 import { formatClock, formatDuration } from "../lib/format";
 
 type Channel = "body" | "light" | "both";
@@ -69,9 +71,12 @@ export function Artist({ showSlug }: { showSlug: string }) {
   const liveTraces = useQuery(api.analytics.liveSessionTraces, queryArgs);
   const liveWindow = useQuery(api.analytics.liveWindow, queryArgs);
   const demo = useQuery(api.demo.status, { showSlug });
+  const analysisCache = useQuery(api.aiData.cache, { kind: "setAnalysis", refKey: showSlug });
+  const regenerateAnalysis = useAction(api.ai.analyzeSet);
   const [channel, setChannel] = useState<Channel>("both");
   const [scrubT, setScrubT] = useState<number>();
   const [now, setNow] = useState(Date.now());
+  const [regenerating, setRegenerating] = useState(false);
 
   useEffect(() => {
     if (demo?.control.state !== "recording") return;
@@ -80,7 +85,15 @@ export function Artist({ showSlug }: { showSlug: string }) {
   }, [demo?.control.state]);
 
   const sortedSongs = useMemo(() => [...(songs ?? [])].sort((left, right) => left.order - right.order), [songs]);
-  const analysis = useMemo(() => fallbackRead(ranking ?? [], cues ?? []), [cues, ranking]);
+  const fallbackAnalysis = useMemo(() => fallbackRead(ranking ?? [], cues ?? []), [cues, ranking]);
+  const cachedAnalysis = parseSetAnalysis(analysisCache?.json);
+  const analysis = cachedAnalysis ? {
+    summary: cachedAnalysis.summary,
+    sequencing: cachedAnalysis.sequencing_recommendation,
+    encore: cachedAnalysis.encore_recommendation,
+  } : fallbackAnalysis;
+  const aiPending = analysisCache?.status === "pending";
+  const debug = new URLSearchParams(window.location.search).get("debug") === "1";
   const virtualNow = demo ? clockFor(demo.control, now) : show?.startedAt ?? 0;
   const currentSong = sortedSongs.find((song) => virtualNow >= song.startAt && virtualNow < song.endAt);
   const currentSongSeconds = currentSong ? Math.max(0, Math.floor((virtualNow - currentSong.startAt) / 1_000)) : 0;
@@ -92,7 +105,7 @@ export function Artist({ showSlug }: { showSlug: string }) {
 
   if (show === undefined) return <main className="page"><div className="shell"><Skeleton lines={6} /></div></main>;
   if (show === null) return <main className="page empty-state"><Eyebrow>Set intelligence</Eyebrow><h1>Show not found</h1><p>No seeded show matches {showSlug}.</p></main>;
-  if ([songs, trace, ranking, cues, counts, liveTraces, liveWindow, demo].some((value) => value === undefined)) {
+  if ([songs, trace, ranking, cues, counts, liveTraces, liveWindow, demo, analysisCache].some((value) => value === undefined)) {
     return <main className="page"><div className="shell"><Skeleton lines={6} /></div></main>;
   }
 
@@ -107,6 +120,7 @@ export function Artist({ showSlug }: { showSlug: string }) {
         <div className="artist-header-meta">
           <strong>● {(counts?.simulated ?? 0).toLocaleString()} BANDS</strong>
           <span className="sample-chip">SAMPLE DATA · real setlist · simulated crowd · {liveLabel}</span>
+          {debug ? <button className="artist-debug-button" type="button" disabled={regenerating} onClick={async () => { setRegenerating(true); try { await regenerateAnalysis({ showSlug }); } finally { setRegenerating(false); } }}>{regenerating ? "GENERATING…" : "REGENERATE ANALYSIS"}</button> : null}
         </div>
       </header>
 
@@ -126,7 +140,7 @@ export function Artist({ showSlug }: { showSlug: string }) {
 
         <section className="artist-read">
           <Eyebrow>The read</Eyebrow>
-          <p>{analysis.summary}</p>
+          {aiPending ? <div className="ai-copy-skeleton ai-copy-skeleton--read"><span /><span /><span /></div> : <p>{analysis.summary}</p>}
         </section>
 
         <Panel className="trace-panel artist-trace-panel">
@@ -167,18 +181,22 @@ export function Artist({ showSlug }: { showSlug: string }) {
             <ArtistSongTable rows={(ranking ?? []) as readonly ArtistSongRow[]} onScrub={setScrubT} />
           </Panel>
           <Panel>
-            <Eyebrow>Lighting cues</Eyebrow>
-            <h2>WHAT LANDED</h2>
-            <CueList cues={(cues ?? []) as readonly Cue[]} />
+            <Eyebrow>{cachedAnalysis?.findings.length ? "Competing hypotheses" : "Lighting cues"}</Eyebrow>
+            <h2>{cachedAnalysis?.findings.length ? "WHY IT MOVED" : "WHAT LANDED"}</h2>
+            {aiPending
+              ? <div className="ai-copy-skeleton"><span /><span /><span /><span /></div>
+              : cachedAnalysis?.findings.length
+                ? <FindingList findings={cachedAnalysis.findings} />
+                : <CueList cues={(cues ?? []) as readonly Cue[]} />}
           </Panel>
         </div>
 
         <Panel className="artist-actions">
           <Eyebrow>What to change</Eyebrow>
-          <dl>
+          {aiPending ? <div className="ai-copy-skeleton"><span /><span /></div> : <dl>
             <div><dt>Sequencing</dt><dd>{analysis.sequencing}</dd></div>
             <div><dt>Encore</dt><dd>{analysis.encore}</dd></div>
-          </dl>
+          </dl>}
         </Panel>
 
         <footer className="artist-provenance">

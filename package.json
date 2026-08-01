@@ -20,7 +20,8 @@
     "build": "npm -w apps/web run build",
     "typecheck": "node --max-old-space-size=48 node_modules/typescript/bin/tsc --noEmit && npm -w apps/web run typecheck",
     "smoke": "node scripts/smoke.mjs",
-    "demo:smoke": "node scripts/demo-smoke.mjs"
+    "demo:smoke": "node scripts/demo-smoke.mjs",
+    "ai:smoke": "node scripts/ai-smoke.mjs"
   },
   "dependencies": {
     "@pulse/contract": "*",

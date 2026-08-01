@@ -200,17 +200,19 @@ export const stop = mutation({
     await ctx.db.patch(control._id, { state: "stopped", lastTickAt: now, updatedAt: now });
     await ctx.db.patch(showId, { isLive: false, endedAt: stoppedVirtualAt });
 
-    for (const session of sessions.filter(({ source }) => source !== "sim")) {
+    const realSessions = sessions.filter(({ source }) => source !== "sim");
+    for (const session of realSessions) {
       const cached = await ctx.db.query("aiCache").withIndex("by_kind_ref", (q) => q.eq("kind", "recap").eq("refKey", session.key)).unique();
-      const pending = { model: "deterministic-fallback", createdAt: now, status: "pending" as const, json: undefined, error: undefined };
+      const pending = { model: "queued", createdAt: now, status: "pending" as const, json: undefined, error: undefined };
       if (cached) await ctx.db.patch(cached._id, pending);
       else await ctx.db.insert("aiCache", { kind: "recap", refKey: session.key, ...pending });
+      await ctx.scheduler.runAfter(0, internal.ai.generateRecapInternal, { sessionKey: session.key });
     }
     const analysis = await ctx.db.query("aiCache").withIndex("by_kind_ref", (q) => q.eq("kind", "setAnalysis").eq("refKey", show.slug)).unique();
-    const pendingAnalysis = { model: "deterministic-fallback", createdAt: now, status: "pending" as const, json: undefined, error: undefined };
+    const pendingAnalysis = { model: "queued", createdAt: now, status: "pending" as const, json: undefined, error: undefined };
     if (analysis) await ctx.db.patch(analysis._id, pendingAnalysis);
     else await ctx.db.insert("aiCache", { kind: "setAnalysis", refKey: show.slug, ...pendingAnalysis });
-    await ctx.scheduler.runAfter(1_200, internal.demo.finishFallbackAi, { showId });
+    await ctx.scheduler.runAfter(0, internal.ai.analyzeSetInternal, { showSlug: show.slug });
   },
 });
 
@@ -316,45 +318,5 @@ export const clearSessionsBatch = internalMutation({
       }
     }
     if (control) await ctx.db.patch(control._id, { clearingRemaining: 0 });
-  },
-});
-
-export const finishFallbackAi = internalMutation({
-  args: { showId: v.id("shows") },
-  handler: async (ctx, { showId }) => {
-    const [show, sessions] = await Promise.all([
-      ctx.db.get(showId),
-      ctx.db.query("sessions").withIndex("by_show", (q) => q.eq("showId", showId)).collect(),
-    ]);
-    if (!show) return;
-    const realSessions = sessions.filter(({ source }) => source !== "sim");
-    for (const session of realSessions) {
-      const cache = await ctx.db.query("aiCache").withIndex("by_kind_ref", (q) => q.eq("kind", "recap").eq("refKey", session.key)).unique();
-      if (!cache || cache.status !== "pending") continue;
-      await ctx.db.patch(cache._id, {
-        status: "ready",
-        json: JSON.stringify({
-          headline: "Your night, written in motion",
-          peak_narrative: "Your strongest moment rose clearly above the rest of the trace.",
-          archetype: session.totalJumps > 60 ? "JUMPER" : "STEADY MOVER",
-          archetype_reason: `${session.totalJumps} jumps were captured from this wristband.`,
-          share_line: "My body kept the setlist.",
-          song_reactions: [],
-        }),
-      });
-    }
-    const analysis = await ctx.db.query("aiCache").withIndex("by_kind_ref", (q) => q.eq("kind", "setAnalysis").eq("refKey", show.slug)).unique();
-    if (analysis?.status === "pending") {
-      await ctx.db.patch(analysis._id, {
-        status: "ready",
-        json: JSON.stringify({
-          summary: `${realSessions.length} live ${realSessions.length === 1 ? "session is" : "sessions are"} layered over the seeded reference crowd.`,
-          findings: [],
-          song_verdicts: [],
-          sequencing_recommendation: "Protect the late-set lift.",
-          encore_recommendation: "Let the final build breathe.",
-        }),
-      });
-    }
   },
 });
