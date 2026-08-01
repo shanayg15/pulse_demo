@@ -36,6 +36,7 @@ export const traceByKey = query({
       t: Math.round(mean(bucket.map(({ vt }) => vt))),
       energy: mean(bucket.map(({ energy }) => energy)),
       swing: mean(bucket.map(({ swing }) => swing)),
+      sway: mean(bucket.map(({ sway }) => sway)),
       light: mean(bucket.map(({ light }) => light)),
       jumps: bucket.reduce((sum, { jumps }) => sum + jumps, 0),
       score: mean(bucket.map(({ score }) => score)),
@@ -91,8 +92,34 @@ export const peakMomentByKey = query({
       energy: peak.energy,
       swing: peak.swing,
       light: peak.light,
-      song: song ? { id: song._id, title: song.title, order: song.order } : null,
+      song: song ? { id: song._id, title: song.title, order: song.order, lightingNote: song.lightingNote } : null,
       secondsIntoSong: song ? Math.round((peak.vt - song.startAt) / 1_000) : 0,
     };
+  },
+});
+
+export const liveByDevice = query({
+  args: { deviceId: v.string() },
+  handler: async (ctx, { deviceId }) => {
+    const session = await ctx.db.query("sessions").withIndex("by_device", (index) => index.eq("deviceId", deviceId)).order("desc").first();
+    if (!session) return null;
+    const readings = await ctx.db
+      .query("readings")
+      .withIndex("by_session_time", (index) => index.eq("sessionId", session._id))
+      .order("desc")
+      .take(30);
+    const points = readings.reverse().map(({ vt, energy, light, swing, jumps, score }) => ({
+      t: vt,
+      energy,
+      light,
+      swing,
+      jumps,
+      score,
+    }));
+    const latest = points.at(-1);
+    if (!latest) return { session, latest: null, points, song: null };
+    const songs = await ctx.db.query("songs").withIndex("by_show_time", (index) => index.eq("showId", session.showId).lte("startAt", latest.t)).collect();
+    const song = songs.find(({ startAt, endAt }) => latest.t >= startAt && latest.t < endAt) ?? null;
+    return { session, latest, points, song };
   },
 });

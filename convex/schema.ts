@@ -40,6 +40,7 @@ export default defineSchema({
     readingCount: v.number(),
   })
     .index("by_key", ["key"])
+    .index("by_device", ["deviceId"])
     .index("by_show", ["showId"])
     .index("by_show_peak", ["showId", "peakScore"]),
 

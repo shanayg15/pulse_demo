@@ -17,7 +17,7 @@
     "bridge": "node scripts/serial-bridge.mjs",
     "prewarm": "node scripts/prewarm.mjs",
     "build": "npm -w apps/web run build",
-    "typecheck": "tsc --noEmit && npm -w apps/web run typecheck",
+    "typecheck": "node --max-old-space-size=96 node_modules/typescript/bin/tsc --noEmit && npm -w apps/web run typecheck",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
