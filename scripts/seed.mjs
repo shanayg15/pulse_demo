@@ -14,11 +14,12 @@ const shouldReset = process.argv.includes("--reset");
 
 const existingShow = await client.query(api.shows.getBySlug, { slug: setlist.showSlug });
 if (existingShow && !shouldReset) {
-  const [ranking, hero] = await Promise.all([
+  const [ranking, hero, trace] = await Promise.all([
     client.query(api.analytics.songRanking, { showId: existingShow._id }),
     client.query(api.sessions.getByKey, { key: "OSL-HERO-01" }),
+    client.query(api.analytics.crowdTrace, { showId: existingShow._id }),
   ]);
-  if (ranking.length === 14 && hero?.readingCount >= 5_000) {
+  if (ranking.length === 14 && hero?.readingCount >= 5_000 && trace?.length >= 500) {
     console.log(`[seed] already current · ${setlist.artist} · 14 songs · 250 sessions`);
     console.log(`[seed] complete in ${((performance.now() - started) / 1_000).toFixed(1)}s`);
     process.exit(0);
@@ -139,7 +140,7 @@ const makeReading = (heroIndex, t, seq) => {
   return { t, vt: t, seq, energy, swing, jumps, sway, light };
 };
 
-const tableOrder = ["readings", "crowdBuckets", "songStats", "songBoundaries", "aiCache", "deviceHeartbeats", "demoControl", "sessions", "songs", "shows"];
+const tableOrder = ["readings", "crowdBuckets", "crowdTraceBuckets", "songStats", "songBoundaries", "aiCache", "deviceHeartbeats", "demoControl", "sessions", "songs", "shows"];
 for (const table of tableOrder) {
   while (await client.mutation(api.seed.clearTable, { table }) > 0) {}
 }
@@ -218,6 +219,14 @@ for (let offset = 0; offset < buckets.length; offset += 400) {
   await client.mutation(api.seed.insertCrowdBuckets, {
     showId: initialized.showId,
     buckets: buckets.slice(offset, offset + 400),
+  });
+}
+const traceStride = Math.max(1, Math.ceil(buckets.length / 600));
+const traceBuckets = buckets.filter((_, index) => index % traceStride === 0 || index === buckets.length - 1);
+for (let offset = 0; offset < traceBuckets.length; offset += 400) {
+  await client.mutation(api.seed.insertCrowdTraceBuckets, {
+    showId: initialized.showId,
+    buckets: traceBuckets.slice(offset, offset + 400),
   });
 }
 

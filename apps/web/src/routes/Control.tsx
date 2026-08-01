@@ -10,9 +10,14 @@ function liveClock(control: {
   totalPausedMs: number;
   timeScale: number;
   virtualStartAt: number;
+  lastTickAt: number;
 }, now: number) {
   if (!control.startedAt) return { elapsed: 0, virtual: control.virtualStartAt };
-  const clockAt = control.state === "paused" && control.pausedAt ? control.pausedAt : now;
+  const clockAt = control.state === "paused" && control.pausedAt
+    ? control.pausedAt
+    : control.state === "stopped"
+      ? control.lastTickAt
+      : now;
   const elapsed = Math.max(0, clockAt - control.startedAt - control.totalPausedMs);
   return { elapsed, virtual: control.virtualStartAt + elapsed * control.timeScale };
 }

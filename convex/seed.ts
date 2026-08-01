@@ -5,6 +5,7 @@ import { mutation } from "./_generated/server";
 const tables = v.union(
   v.literal("readings"),
   v.literal("crowdBuckets"),
+  v.literal("crowdTraceBuckets"),
   v.literal("songStats"),
   v.literal("songBoundaries"),
   v.literal("aiCache"),
@@ -174,6 +175,14 @@ export const insertCrowdBuckets = mutation({
   args: { showId: v.id("shows"), buckets: v.array(crowdBucket) },
   handler: async (ctx, { showId, buckets }) => {
     for (const bucket of buckets) await ctx.db.insert("crowdBuckets", { showId, ...bucket });
+    return buckets.length;
+  },
+});
+
+export const insertCrowdTraceBuckets = mutation({
+  args: { showId: v.id("shows"), buckets: v.array(crowdBucket) },
+  handler: async (ctx, { showId, buckets }) => {
+    for (const bucket of buckets) await ctx.db.insert("crowdTraceBuckets", { showId, ...bucket });
     return buckets.length;
   },
 });

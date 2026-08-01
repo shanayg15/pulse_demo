@@ -20,6 +20,12 @@ export type TraceSong = Readonly<{
   endAt: number;
 }>;
 
+export type TraceOverlay = Readonly<{
+  id: string;
+  label: string;
+  points: readonly Readonly<{ t: number; energy: number }>[];
+}>;
+
 type Peak = Readonly<{ t: number; score?: number }>;
 
 export function Trace({
@@ -28,7 +34,9 @@ export function Trace({
   peak,
   band = false,
   height = 220,
+  showBody = true,
   showLight = true,
+  overlays = [],
   animate = true,
   selectedT,
   onScrub,
@@ -38,7 +46,9 @@ export function Trace({
   peak?: Peak;
   band?: boolean;
   height?: number;
+  showBody?: boolean;
   showLight?: boolean;
+  overlays?: readonly TraceOverlay[];
   animate?: boolean;
   selectedT?: number;
   onScrub?: (timestamp: number) => void;
@@ -86,6 +96,12 @@ export function Trace({
     ...[...points].reverse().map((point) => `L${x(point.t).toFixed(2)},${bodyY(point.p25 ?? point.energy).toFixed(2)}`),
     "Z",
   ].join(" ");
+  const overlayPaths = overlays.map((overlay) => ({
+    ...overlay,
+    path: overlay.points.map((point, index) =>
+      `${index === 0 ? "M" : "L"}${x(point.t).toFixed(2)},${bodyY(point.energy).toFixed(2)}`,
+    ).join(" "),
+  }));
 
   const activeIndex = useMemo(() => {
     if (hoverIndex !== null) return hoverIndex;
@@ -121,7 +137,7 @@ export function Trace({
       onPointerUp={() => setDragging(false)}
       onPointerLeave={() => { setDragging(false); setHoverIndex(null); }}
     >
-      <svg viewBox={`0 0 ${width} ${height}`} height={height} role="img" aria-label="Body movement and stage light across the set" preserveAspectRatio="none">
+      <svg viewBox={`0 0 ${width} ${height}`} height={height} role="img" aria-label="Crowd body response and stage light across the set" preserveAspectRatio="none">
         <defs>
           <clipPath id={clipId}><rect width={width} height={height} /></clipPath>
         </defs>
@@ -141,29 +157,30 @@ export function Trace({
           <line className="trace__axis" x1={0} y1={axisY} x2={width} y2={axisY} />
           {showLight ? <path className={`trace__light ${animate ? "trace__light--animate" : ""}`} d={lightPath} /> : null}
           {showLight ? <path className="trace__light-edge" d={lightEdge} /> : null}
-          {band ? <path className="trace__band" d={bandPath} /> : null}
-          <path className={`trace__body ${animate ? "trace__body--animate" : ""}`} d={bodyPath} pathLength={1} />
+          {band && showBody ? <path className="trace__band" d={bandPath} /> : null}
+          {showBody ? <path className={`trace__body ${animate ? "trace__body--animate" : ""}`} d={bodyPath} pathLength={1} /> : null}
+          {showBody ? overlayPaths.map((overlay) => <path className="trace__live" d={overlay.path} key={overlay.id} />) : null}
           {peakPoint ? (
             <g
               className={animate ? "trace__peak--animate" : ""}
               style={{ "--peak-delay": `${Math.round(1_100 * ((peakPoint.t - firstT) / span))}ms` } as CSSProperties}
             >
               <line className="trace__peak-line" x1={x(peakPoint.t)} y1={18} x2={x(peakPoint.t)} y2={axisY} />
-              <circle className="trace__peak-dot" cx={x(peakPoint.t)} cy={bodyY(band ? peakPoint.p50 ?? peakPoint.energy : peakPoint.energy)} r={5} />
+              {showBody ? <circle className="trace__peak-dot" cx={x(peakPoint.t)} cy={bodyY(band ? peakPoint.p50 ?? peakPoint.energy : peakPoint.energy)} r={5} /> : null}
               <text className="trace__peak-label" x={Math.min(width - 76, x(peakPoint.t) + 8)} y={28}>{formatTime(peakPoint.t)}</text>
             </g>
           ) : null}
           {active ? (
             <g className="trace__scrub">
               <line x1={x(active.t)} y1={0} x2={x(active.t)} y2={height} />
-              <circle cx={x(active.t)} cy={bodyY(band ? active.p50 ?? active.energy : active.energy)} r={4} />
+              {showBody ? <circle cx={x(active.t)} cy={bodyY(band ? active.p50 ?? active.energy : active.energy)} r={4} /> : null}
             </g>
           ) : null}
         </g>
       </svg>
       {active ? (
         <div className="trace__readout" style={{ left: `${Math.max(8, Math.min(width - 295, x(active.t) + 8))}px` }}>
-          {formatTime(active.t, true)} · BODY {active.energy.toFixed(2)}{showLight ? ` · LIGHT ${active.light.toFixed(2)}` : ""} · {activeSong?.title ?? "CHANGEOVER"}
+          {formatTime(active.t, true)}{showBody ? ` · BODY ${(band ? active.p50 ?? active.energy : active.energy).toFixed(2)}` : ""}{showLight ? ` · LIGHT ${active.light.toFixed(2)}` : ""} · {activeSong?.title ?? "CHANGEOVER"}
         </div>
       ) : null}
     </div>

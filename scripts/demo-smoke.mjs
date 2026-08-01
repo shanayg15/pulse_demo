@@ -56,8 +56,12 @@ const forceIdle = async () => {
 };
 
 await forceIdle();
-const initialRanking = await client.query(api.analytics.songRanking, { showId: show._id });
+const [initialRanking, initialCrowdTrace] = await Promise.all([
+  client.query(api.analytics.songRanking, { showId: show._id }),
+  client.query(api.analytics.crowdTrace, { showId: show._id }),
+]);
 expect(initialRanking.length === 14, "seeded ranking is not intact before cycles");
+expect(initialCrowdTrace.length >= 500 && initialCrowdTrace.length <= 600, "seeded crowd trace index is not intact before cycles");
 
 for (let cycle = 1; cycle <= 3; cycle += 1) {
   const sessionKey = `OSL-CYCLE-${cycle}`;
@@ -91,8 +95,12 @@ for (let cycle = 1; cycle <= 3; cycle += 1) {
     ]);
     return status?.control.clearingRemaining === 0 && session === null;
   }, `cycle ${cycle}: RESET did not clear the physical session`);
-  const ranking = await client.query(api.analytics.songRanking, { showId: show._id });
+  const [ranking, crowdTrace] = await Promise.all([
+    client.query(api.analytics.songRanking, { showId: show._id }),
+    client.query(api.analytics.crowdTrace, { showId: show._id }),
+  ]);
   expect(ranking.length === 14, `cycle ${cycle}: RESET damaged the seeded crowd`);
+  expect(crowdTrace.length >= 500 && crowdTrace.length <= 600, `cycle ${cycle}: RESET damaged the seeded crowd trace`);
   console.log(`[demo-smoke] cycle ${cycle}/3 passed · gate, 60× clock, pause/resume, stop, reset safety`);
 }
 

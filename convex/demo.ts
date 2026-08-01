@@ -48,7 +48,9 @@ export const status = query({
         ? toVirtual(now, control)
         : control.state === "paused" && control.pausedAt
           ? toVirtual(control.pausedAt, control)
-          : control.virtualStartAt,
+          : control.state === "stopped"
+            ? toVirtual(control.lastTickAt, control)
+            : control.virtualStartAt,
       songs: songs.sort((a, b) => a.order - b.order),
       devices: devices.map((device) => {
         const deltaPackets = device.packetsTotal - (device.previousPacketsTotal ?? device.packetsTotal);
@@ -297,6 +299,12 @@ export const clearSessionsBatch = internalMutation({
       const crowd = await ctx.db.query("crowdBuckets").withIndex("by_show_time", (q) => q.eq("showId", args.showId)).take(500);
       if (crowd.length > 0) {
         await Promise.all(crowd.map((row) => ctx.db.delete(row._id)));
+        await ctx.scheduler.runAfter(0, internal.demo.clearSessionsBatch, args);
+        return;
+      }
+      const crowdTrace = await ctx.db.query("crowdTraceBuckets").withIndex("by_show_time", (q) => q.eq("showId", args.showId)).take(500);
+      if (crowdTrace.length > 0) {
+        await Promise.all(crowdTrace.map((row) => ctx.db.delete(row._id)));
         await ctx.scheduler.runAfter(0, internal.demo.clearSessionsBatch, args);
         return;
       }

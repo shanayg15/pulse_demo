@@ -88,6 +88,19 @@ export default defineSchema({
     score: v.number(),
   }).index("by_show_time", ["showId", "t"]),
 
+  crowdTraceBuckets: defineTable({
+    showId: v.id("shows"),
+    t: v.number(),
+    p25: v.number(),
+    p50: v.number(),
+    p75: v.number(),
+    avgEnergy: v.number(),
+    avgSwing: v.number(),
+    jumps: v.number(),
+    light: v.number(),
+    score: v.number(),
+  }).index("by_show_time", ["showId", "t"]),
+
   aiCache: defineTable({
     kind: v.union(v.literal("recap"), v.literal("setAnalysis"), v.literal("card")),
     refKey: v.string(),
