@@ -1,6 +1,7 @@
 import { PEAK_SCORE } from "@pulse/contract";
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
+import { toVirtual } from "./lib/clock";
 
 const source = v.union(v.literal("band"), v.literal("phone"), v.literal("sim"));
 const packet = v.object({
@@ -26,7 +27,7 @@ export const writeBatch = internalMutation({
   args: { packets: v.array(packet), tServer: v.number() },
   handler: async (ctx, { packets, tServer }) => {
     const last = packets.at(-1);
-    if (!last) return 0;
+    if (!last) return { accepted: 0, gated: false };
 
     let fallbackShow = await ctx.db
       .query("shows")
@@ -48,39 +49,53 @@ export const writeBatch = internalMutation({
     if (!fallbackShow) throw new Error("Unable to resolve a show for ingest");
 
     const heartbeatPackets = new Map<string, (typeof packets)[number]>();
+    const packetCounts = new Map<string, number>();
+    const heartbeats = new Map<string, { armedSessionKey?: string }>();
     for (const incoming of packets) heartbeatPackets.set(incoming.device_id, incoming);
+    for (const incoming of packets) packetCounts.set(incoming.device_id, (packetCounts.get(incoming.device_id) ?? 0) + 1);
     for (const incoming of heartbeatPackets.values()) {
       const existing = await ctx.db
         .query("deviceHeartbeats")
         .withIndex("by_device", (query) => query.eq("deviceId", incoming.device_id))
         .unique();
       if (existing) {
+        heartbeats.set(incoming.device_id, existing);
         await ctx.db.patch(existing._id, {
           source: incoming.source,
           lastSeenAt: tServer,
           lastSeq: incoming.seq,
           lastEnergy: incoming.energy,
           lastLight: incoming.light,
-          packetsTotal: existing.packetsTotal + packets.filter((p) => p.device_id === incoming.device_id).length,
+          previousSeenAt: existing.lastSeenAt,
+          previousPacketsTotal: existing.packetsTotal,
+          packetsTotal: existing.packetsTotal + (packetCounts.get(incoming.device_id) ?? 1),
         });
       } else {
-        await ctx.db.insert("deviceHeartbeats", {
+        const heartbeatId = await ctx.db.insert("deviceHeartbeats", {
           deviceId: incoming.device_id,
           source: incoming.source,
           lastSeenAt: tServer,
           lastSeq: incoming.seq,
           lastEnergy: incoming.energy,
           lastLight: incoming.light,
-          packetsTotal: packets.filter((p) => p.device_id === incoming.device_id).length,
+          packetsTotal: packetCounts.get(incoming.device_id) ?? 1,
         });
+        const heartbeat = await ctx.db.get(heartbeatId);
+        if (heartbeat) heartbeats.set(incoming.device_id, heartbeat);
       }
     }
 
+    const control = await ctx.db.query("demoControl").withIndex("by_show", (query) => query.eq("showId", fallbackShow._id)).unique();
+    if (!control || control.state !== "recording") return { accepted: 0, gated: true };
+    await ctx.db.patch(control._id, { lastTickAt: tServer });
+
     const grouped = new Map<string, typeof packets>();
     for (const incoming of packets) {
-      const group = grouped.get(incoming.session_key) ?? [];
+      const armedKey = heartbeats.get(incoming.device_id)?.armedSessionKey;
+      const sessionKey = incoming.source === "sim" ? incoming.session_key : armedKey ?? incoming.session_key;
+      const group = grouped.get(sessionKey) ?? [];
       group.push(incoming);
-      grouped.set(incoming.session_key, group);
+      grouped.set(sessionKey, group);
     }
 
     for (const [sessionKey, group] of grouped) {
@@ -97,7 +112,7 @@ export const writeBatch = internalMutation({
           showId: fallbackShow._id,
           deviceId: groupLast.device_id,
           source: groupLast.source,
-          startedAt: groupLastAt,
+          startedAt: toVirtual(groupLastAt, control),
           lastSeenAt: groupLastAt,
           peakScore: 0,
           totalJumps: 0,
@@ -113,6 +128,7 @@ export const writeBatch = internalMutation({
 
       for (const incoming of group) {
         const t = tServer - (last.uptime_ms - incoming.uptime_ms);
+        const vt = toVirtual(t, control);
         const energy = clamp(incoming.energy, 0, 1);
         const swing = clamp(incoming.swing, 0, 2_000);
         const jumps = Math.round(clamp(incoming.jumps, 0, 20));
@@ -124,7 +140,7 @@ export const writeBatch = internalMutation({
           sessionId: session._id,
           showId: session.showId,
           t,
-          vt: t,
+          vt,
           seq: incoming.seq,
           energy,
           swing,
@@ -136,7 +152,7 @@ export const writeBatch = internalMutation({
         totalJumps += jumps;
         if (score > peakScore) {
           peakScore = score;
-          peakAt = t;
+          peakAt = vt;
         }
       }
 
@@ -151,7 +167,6 @@ export const writeBatch = internalMutation({
       });
     }
 
-    return packets.length;
+    return { accepted: packets.length, gated: false };
   },
 });
-

@@ -28,7 +28,7 @@ export function Metric({ label, value, unit, trend }: {
 
 export function Badge({ children, tone = "low" }: {
   children: ReactNode;
-  tone?: "high" | "medium" | "low" | "good" | "bad";
+  tone?: "high" | "medium" | "low" | "good" | "bad" | "paused";
 }) {
   return <span className={`badge badge--${tone}`}>{children}</span>;
 }

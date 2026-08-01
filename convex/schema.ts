@@ -124,6 +124,7 @@ export default defineSchema({
     simFans: v.number(),
     lastTickAt: v.number(),
     updatedAt: v.number(),
+    clearingRemaining: v.optional(v.number()),
   }).index("by_show", ["showId"]),
 
   deviceHeartbeats: defineTable({
@@ -135,5 +136,8 @@ export default defineSchema({
     lastLight: v.number(),
     packetsTotal: v.number(),
     rttMs: v.optional(v.number()),
+    previousSeenAt: v.optional(v.number()),
+    previousPacketsTotal: v.optional(v.number()),
+    armedSessionKey: v.optional(v.string()),
   }).index("by_device", ["deviceId"]),
 });

@@ -1,4 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
+import { ConvexClient } from "convex/browser";
+import { api } from "../convex/_generated/api.js";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -16,6 +18,7 @@ if (!ingestUrl || !ingestKey) {
 
 const input = JSON.parse(readFileSync("data/setlist.json", "utf8"));
 const fans = Math.max(1, Number(getArg("fans", "1")));
+const auto = process.argv.includes("--auto");
 const speed = Math.max(0.1, Number(getArg("speed", "1")));
 const requestedDevice = getArg("device", "band-99");
 const requestedSession = getArg("session", "OSL-DEMO");
@@ -61,9 +64,9 @@ const lightAt = (song, second) => {
   return 0.46 + Math.sin(second / 19) * 0.08;
 };
 
-const packetFor = (fanIndex, seq) => {
+const packetFor = (fanIndex, seq, profileSecond = seq, fanCount = fans, runId = "") => {
   const persona = personas[fanIndex % personas.length];
-  const showSecond = seq % totalSeconds;
+  const showSecond = profileSecond % totalSeconds;
   const song = timeline.find(({ startS, endS }) => showSecond >= startS && showSecond < endS);
   const second = song ? showSecond - song.startS : 0;
   const cue = song ? Math.round((song.endS - song.startS) * 0.58) : 0;
@@ -80,8 +83,12 @@ const packetFor = (fanIndex, seq) => {
   const noise = (random() - 0.5) * 0.07;
   const energy = song ? clamp((baseEnergy[song.order - 1] + chorus * 0.16 + cueResponse + noise) * persona.energy * late) : 0.08;
   const light = clamp(lightAt(song, second) + (random() - 0.5) * 0.06);
-  const deviceId = fans === 1 ? requestedDevice : `sim-${String(fanIndex + 1).padStart(3, "0")}`;
-  const sessionKey = fans === 1 ? requestedSession : `OSL-SIM-${String(fanIndex + 13).padStart(3, "0")}`;
+  const deviceId = auto
+    ? `fallback-sim-${String(fanIndex + 1).padStart(3, "0")}`
+    : fanCount === 1 ? requestedDevice : `sim-${String(fanIndex + 1).padStart(3, "0")}`;
+  const sessionKey = auto
+    ? `OSL-FALLBACK-${runId}-${String(fanIndex + 1).padStart(3, "0")}`
+    : fanCount === 1 ? requestedSession : `OSL-SIM-${String(fanIndex + 13).padStart(3, "0")}`;
   return {
     v: 1,
     device_id: deviceId,
@@ -110,6 +117,61 @@ const postBatch = async (batch) => {
 };
 
 let seq = 0;
+if (auto) {
+  const convexUrl = process.env.VITE_CONVEX_URL;
+  if (!convexUrl) throw new Error("VITE_CONVEX_URL is required for --auto");
+  const client = new ConvexClient(convexUrl);
+  let latest;
+  let wake;
+  let lastState = "idle";
+  let runId = "WAIT";
+  const waitForChange = (timeoutMs) => new Promise((resolve) => {
+    const timeout = setTimeout(resolve, timeoutMs);
+    wake = () => { clearTimeout(timeout); resolve(); };
+  });
+  const unsubscribe = client.onUpdate(api.demo.status, { showSlug: requestedShow }, (value) => {
+    latest = value;
+    wake?.();
+    wake = undefined;
+  });
+  const shutdown = () => {
+    unsubscribe();
+    client.close();
+    process.exit(0);
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+  console.log(`[sim:auto] subscribed · ${requestedShow} · backup remains idle until RECORDING with CROWD > 0`);
+
+  while (true) {
+    if (!latest) {
+      await waitForChange(1_000);
+      continue;
+    }
+    const { control, show } = latest;
+    if (control.state !== "recording" || control.simFans === 0 || !control.startedAt) {
+      if (lastState === "recording") console.log(`[sim:auto] ${control.state} · fallback fans stopped`);
+      lastState = control.state;
+      await waitForChange(500);
+      continue;
+    }
+    if (lastState !== "recording") {
+      seq = 0;
+      runId = control.startedAt.toString(36).toUpperCase();
+      console.log(`[sim:auto] recording · ${control.simFans} fallback fan${control.simFans === 1 ? "" : "s"} · ${control.timeScale}× virtual clock`);
+    }
+    lastState = "recording";
+    const virtualNow = control.virtualStartAt + (Date.now() - control.startedAt - control.totalPausedMs) * control.timeScale;
+    const profileSecond = Math.max(0, Math.floor((virtualNow - show.startedAt) / 1_000));
+    const packets = Array.from({ length: control.simFans }, (_, fanIndex) => packetFor(fanIndex, seq, profileSecond, control.simFans, runId));
+    let result = "";
+    for (let offset = 0; offset < packets.length; offset += 10) result = await postBatch(packets.slice(offset, offset + 10));
+    console.log(`[sim:auto] ${control.simFans} fans · virtual=${profileSecond}s · seq=${seq} · ${result}`);
+    seq += 1;
+    await waitForChange(1_000);
+  }
+}
+
 do {
   const packets = Array.from({ length: fans }, (_, fanIndex) => packetFor(fanIndex, seq));
   let result = "";

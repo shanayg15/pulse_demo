@@ -12,9 +12,9 @@ export function Home() {
           <a href="/artist/phoenix-lands-stage-2026"><Panel><Eyebrow>Artist</Eyebrow><h2>Set Intelligence</h2><p>The crowd response against the production.</p></Panel></a>
           <a href="/live"><Panel><Eyebrow>Stage</Eyebrow><h2>Live Signal</h2><p>The selected band, moving now.</p></Panel></a>
           <a href="/join"><Panel><Eyebrow>Phone</Eyebrow><h2>Start Your Night</h2><p>Your phone becomes the band.</p></Panel></a>
+          <a href="/control"><Panel><Eyebrow>Operator</Eyebrow><h2>Demo Control</h2><p>Arm, pause, stop, and safely reset the capture.</p></Panel></a>
         </div>
       </div>
     </main>
   );
 }
-

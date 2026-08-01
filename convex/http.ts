@@ -49,13 +49,12 @@ http.route({
     }
 
     const t_server = Date.now();
-    const accepted = await ctx.runMutation(internal.ingest.writeBatch, {
+    const result = await ctx.runMutation(internal.ingest.writeBatch, {
       packets: parsed.data,
       tServer: t_server,
     });
-    return json({ ok: true, accepted, t_server });
+    return json({ ok: true, ...result, t_server });
   }),
 });
 
 export default http;
-

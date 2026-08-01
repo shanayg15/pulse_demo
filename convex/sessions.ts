@@ -108,8 +108,9 @@ export const liveByDevice = query({
       .withIndex("by_session_time", (index) => index.eq("sessionId", session._id))
       .order("desc")
       .take(30);
-    const points = readings.reverse().map(({ vt, energy, light, swing, jumps, score }) => ({
+    const points = readings.reverse().map(({ t, vt, energy, light, swing, jumps, score }) => ({
       t: vt,
+      realT: t,
       energy,
       light,
       swing,
@@ -118,6 +119,8 @@ export const liveByDevice = query({
     }));
     const latest = points.at(-1);
     if (!latest) return { session, latest: null, points, song: null };
+    const control = await ctx.db.query("demoControl").withIndex("by_show", (index) => index.eq("showId", session.showId)).unique();
+    if (control?.startedAt && session.lastSeenAt < control.startedAt) return null;
     const songs = await ctx.db.query("songs").withIndex("by_show_time", (index) => index.eq("showId", session.showId).lte("startAt", latest.t)).collect();
     const song = songs.find(({ startAt, endAt }) => latest.t >= startAt && latest.t < endAt) ?? null;
     return { session, latest, points, song };

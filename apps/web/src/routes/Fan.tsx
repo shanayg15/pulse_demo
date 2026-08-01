@@ -33,6 +33,7 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
   const songs = useQuery(api.sessions.songBreakdownByKey, { key: sessionKey });
   const peak = useQuery(api.sessions.peakMomentByKey, { key: sessionKey });
   const setlist = useQuery(api.shows.setlist, session?.showId ? { showId: session.showId } : "skip");
+  const control = useQuery(api.demo.byShow, session?.showId ? { showId: session.showId } : "skip");
   const [scrubT, setScrubT] = useState<number>();
   const traceRef = useRef<HTMLElement>(null);
 
@@ -65,13 +66,16 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
       </main>
     );
   }
-  if (session.readingCount < 20) {
+  const physicalSession = session.source === "band" || session.source === "phone";
+  const captureActive = physicalSession && (control?.state === "recording" || control?.state === "paused");
+  if (session.readingCount < 20 || captureActive) {
+    const paused = control?.state === "paused";
     return (
       <main className="page live-capture">
-        <header className="topbar"><a className="wordmark" href="/">PULSE</a><Badge tone="high">LIVE</Badge></header>
+        <header className="topbar"><a className="wordmark" href="/">PULSE</a><Badge tone={paused ? "paused" : "high"}>{paused ? "PAUSED" : "LIVE"}</Badge></header>
         <div className="shell">
-          <Eyebrow>YOUR NIGHT IS STILL GOING</Eyebrow>
-          <h1>{session.readingCount} seconds in.</h1>
+          <Eyebrow>{paused ? "CAPTURE HELD" : "YOUR NIGHT IS STILL GOING"}</Eyebrow>
+          <h1>{paused ? `Paused at ${session.readingCount} seconds.` : `${session.readingCount} seconds in.`}</h1>
           <Trace points={trace} songs={setlist ?? []} height={300} peak={peak ?? undefined} />
         </div>
       </main>

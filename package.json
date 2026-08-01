@@ -13,12 +13,14 @@
     "seed:reset": "node scripts/seed.mjs --reset",
     "setlist:import": "node scripts/setlist-import.mjs",
     "sim": "node scripts/simulate.mjs --fans 40 --speed 60",
+    "sim:auto": "node scripts/simulate.mjs --auto",
     "sim:live": "node scripts/simulate.mjs --fans 1 --device band-99 --session OSL-DEMO --live",
     "bridge": "node scripts/serial-bridge.mjs",
     "prewarm": "node scripts/prewarm.mjs",
     "build": "npm -w apps/web run build",
-    "typecheck": "node --max-old-space-size=96 node_modules/typescript/bin/tsc --noEmit && npm -w apps/web run typecheck",
-    "smoke": "node scripts/smoke.mjs"
+    "typecheck": "node --max-old-space-size=64 node_modules/typescript/bin/tsc --noEmit && npm -w apps/web run typecheck",
+    "smoke": "node scripts/smoke.mjs",
+    "demo:smoke": "node scripts/demo-smoke.mjs"
   },
   "dependencies": {
     "@pulse/contract": "*",
