@@ -46,6 +46,8 @@ export async function compactSession(ctx: ActionCtx, sessionKey: string): Promis
   const lastT = trace.at(-1)?.t ?? firstT;
   const durationMinutes = Math.max(0, (lastT - firstT) / 60_000);
   return {
+    source: session.source,
+    hasLight: session.source !== "phone",
     show: { artist: session.show.artist, venue: session.show.venue, stage: session.show.stage, date: showDate(session.show.startedAt) },
     setlist: songs.map((song) => ({
       order: song.order,

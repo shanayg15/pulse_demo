@@ -113,7 +113,7 @@ export const start = mutation({
     const oldRealSessions = oldSessions.filter(({ source }) => source !== "sim");
     const runId = now.toString(36).toUpperCase();
     const sessionKeys: string[] = [];
-    for (const device of devices.filter(({ source }) => source !== "sim")) {
+    for (const device of devices.filter(({ source }) => source === "band")) {
       const suffix = device.deviceId.replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase() || "BAND";
       const sessionKey = `OSL-${runId}-${suffix}`;
       sessionKeys.push(sessionKey);

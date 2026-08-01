@@ -229,7 +229,8 @@ async function generateRecapJob(ctx: ActionCtx, sessionKey: string): Promise<{ s
     return { status: "failed", value: fallback };
   }
   try {
-    const generated = fanRecapValidator.parse(await structuredResponse({ model, system: SYSTEM_RECAP, input: compact, name: "fan_recap", schema: FAN_RECAP_SCHEMA, reasoning: "low", maxOutputTokens: 3_000 }));
+    const phoneInstruction = compact.hasLight ? "" : "\n\nThis is a phone-only session with no light sensor. Describe body motion only. Do not mention lighting or infer a relationship to lighting.";
+    const generated = fanRecapValidator.parse(await structuredResponse({ model, system: SYSTEM_RECAP + phoneInstruction, input: compact, name: "fan_recap", schema: FAN_RECAP_SCHEMA, reasoning: "low", maxOutputTokens: 3_000 }));
     await ctx.runMutation(internal.aiData.setCache, { kind: "recap", refKey: sessionKey, model, status: "ready", json: JSON.stringify(generated) });
     return { status: "ready", value: generated };
   } catch (error) {

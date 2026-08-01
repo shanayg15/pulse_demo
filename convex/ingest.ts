@@ -92,7 +92,7 @@ export const writeBatch = internalMutation({
     const grouped = new Map<string, typeof packets>();
     for (const incoming of packets) {
       const armedKey = heartbeats.get(incoming.device_id)?.armedSessionKey;
-      const sessionKey = incoming.source === "sim" ? incoming.session_key : armedKey ?? incoming.session_key;
+      const sessionKey = incoming.source === "band" ? armedKey ?? incoming.session_key : incoming.session_key;
       const group = grouped.get(sessionKey) ?? [];
       group.push(incoming);
       grouped.set(sessionKey, group);

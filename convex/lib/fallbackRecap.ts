@@ -10,11 +10,13 @@ const grade = (score: number): "A" | "B" | "C" | "D" => score >= 0.75 ? "A" : sc
 
 export function fallbackRecap(input: CompactSession): FanRecap {
   const peakTimeLabel = timeLabel(input.peak.t);
-  const lightPhrase = input.peak.whatHappenedToLight === "dropped"
-    ? "the stage light dropped before your body answered"
-    : input.peak.whatHappenedToLight === "spiked"
-      ? "your movement rose with the stage light"
-      : "your movement separated from a steady lighting level";
+  const lightPhrase = !input.hasLight
+    ? "your movement reached its clearest high point"
+    : input.peak.whatHappenedToLight === "dropped"
+      ? "the stage light dropped before your body answered"
+      : input.peak.whatHappenedToLight === "spiked"
+        ? "your movement rose with the stage light"
+        : "your movement separated from a steady lighting level";
   const archetype = input.totals.jumps > 60
     ? "Front-rail jumper"
     : input.totals.swayMax > 0.55

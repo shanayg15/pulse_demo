@@ -18,11 +18,12 @@
     "bridge": "node scripts/serial-bridge.mjs",
     "prewarm": "node scripts/prewarm.mjs",
     "build": "npm -w apps/web run build",
-    "typecheck": "node --max-old-space-size=40 node_modules/typescript/bin/tsc --noEmit && npm -w apps/web run typecheck",
+    "typecheck": "node --max-old-space-size=20 node_modules/typescript/bin/tsc --noEmit && npm -w apps/web run typecheck",
     "smoke": "node scripts/smoke.mjs",
     "demo:smoke": "node scripts/demo-smoke.mjs",
     "ai:smoke": "node scripts/ai-smoke.mjs",
-    "song:smoke": "node scripts/song-alignment-smoke.mjs"
+    "song:smoke": "node scripts/song-alignment-smoke.mjs",
+    "phone:smoke": "node scripts/phone-smoke.mjs"
   },
   "dependencies": {
     "@pulse/contract": "*",

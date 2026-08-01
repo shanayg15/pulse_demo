@@ -8,9 +8,11 @@ import { Badge, Eyebrow, Metric, Panel, Skeleton } from "../components/ui";
 import { parseFanRecap } from "../lib/ai";
 import { formatClock, formatDuration, formatTime } from "../lib/format";
 
-function fallbackStory(peak: { light: number; secondsIntoSong: number; song: { title: string } | null } | null) {
+function fallbackStory(peak: { light: number; secondsIntoSong: number; song: { title: string } | null } | null, hasLight = true) {
   if (!peak) return "Your strongest moment is still taking shape in the trace.";
-  const lightPhrase = peak.light < 0.15
+  const lightPhrase = !hasLight
+    ? "Your body reached its clearest high point here."
+    : peak.light < 0.15
     ? "The lights cut to black and your body answered when the room came back."
     : peak.light > 0.8
       ? "The stage hit full brightness and your movement rose with it."
@@ -49,7 +51,8 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
   ), [session?.startedAt, session?.show?.startedAt, session?.totalJumps, trace]);
   const recap = parseFanRecap(recapCache?.json);
   const persona = recap ? { name: recap.archetype.toUpperCase(), reason: recap.archetype_reason } : fallbackPersona;
-  const narrative = recap?.peak_narrative ?? fallbackStory(peak ?? null);
+  const phoneSession = session?.source === "phone";
+  const narrative = recap?.peak_narrative ?? fallbackStory(peak ?? null, !phoneSession);
   const aiPending = recapCache?.status === "pending";
   const debug = new URLSearchParams(window.location.search).get("debug") === "1";
   const peakTime = peak ? formatTime(peak.t) : "—";
@@ -75,8 +78,8 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
     );
   }
   const physicalSession = session.source === "band" || session.source === "phone";
-  const captureActive = physicalSession && (control?.state === "recording" || control?.state === "paused");
-  if (session.readingCount < 20 || captureActive) {
+  const captureActive = physicalSession && !session.endedAt && (control?.state === "recording" || control?.state === "paused");
+  if ((session.readingCount < 20 && !session.endedAt) || captureActive) {
     const paused = control?.state === "paused";
     return (
       <main className="page live-capture">
@@ -84,7 +87,7 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
         <div className="shell">
           <Eyebrow>{paused ? "CAPTURE HELD" : "YOUR NIGHT IS STILL GOING"}</Eyebrow>
           <h1>{paused ? `Paused at ${session.readingCount} seconds.` : `${session.readingCount} seconds in.`}</h1>
-          <Trace points={trace} songs={setlist ?? []} height={300} peak={peak ?? undefined} />
+          <Trace points={trace} songs={setlist ?? []} height={300} peak={peak ?? undefined} showLight={!phoneSession} />
         </div>
       </main>
     );
@@ -114,10 +117,10 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
           </div>
           <div className="peak-story">
             {aiPending ? <div className="ai-copy-skeleton"><span /><span /><span /></div> : <>{recap ? <Eyebrow>{recap.headline}</Eyebrow> : null}<p>{narrative}</p></>}
-            <div className="metric-grid">
+            <div className={`metric-grid ${phoneSession ? "metric-grid--phone" : ""}`}>
               <Metric label="Body" value={peak?.energy.toFixed(2) ?? "—"} />
               <Metric label="Swing" value={Math.round(peak?.swing ?? 0)} unit="°/s" />
-              <Metric label={lightMetric.label} value={lightMetric.value} unit={lightMetric.unit} />
+              {phoneSession ? null : <Metric label={lightMetric.label} value={lightMetric.value} unit={lightMetric.unit} />}
             </div>
           </div>
         </section>
@@ -131,8 +134,9 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
             height={250}
             selectedT={scrubT}
             onScrub={setScrubT}
+            showLight={!phoneSession}
           />
-          <div className="channel-key"><span className="channel-key__body">BODY</span><span className="channel-key__light">LIGHT</span></div>
+          <div className="channel-key"><span className="channel-key__body">BODY</span>{phoneSession ? null : <span className="channel-key__light">LIGHT</span>}</div>
         </Panel>
 
         <div className="fan-lower">

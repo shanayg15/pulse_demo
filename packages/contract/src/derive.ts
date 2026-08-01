@@ -122,4 +122,3 @@ export function deriveWindow(
     state: { lowpassG, lastJumpAtMs, lightHistory },
   };
 }
-

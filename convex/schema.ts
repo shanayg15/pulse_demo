@@ -35,6 +35,7 @@ export default defineSchema({
     source,
     displayName: v.optional(v.string()),
     startedAt: v.number(),
+    endedAt: v.optional(v.number()),
     lastSeenAt: v.number(),
     peakScore: v.number(),
     peakAt: v.optional(v.number()),

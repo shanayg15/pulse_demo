@@ -72,6 +72,7 @@ p { color: var(--haze); font-size: .9375rem; line-height: 1.55; }
 .peak-caption { margin: 0; font-family: "JetBrains Mono", monospace; font-size: .8125rem; }
 .peak-story > p { max-width: 48ch; margin-bottom: 28px; color: var(--bone); font-size: 1.0625rem; }
 .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ink-700); border-radius: var(--r-md); }
+.metric-grid--phone { grid-template-columns: repeat(2, 1fr); }
 .metric-grid .metric { padding: 14px 16px; }
 .metric-grid .metric + .metric { border-left: 1px solid var(--ink-700); }
 .metric-grid .metric:first-child .metric__value { color: var(--pulse); }
@@ -139,6 +140,46 @@ p { color: var(--haze); font-size: .9375rem; line-height: 1.55; }
 .route-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 .route-grid .panel { min-height: 170px; transition: background-color 120ms ease; }
 .route-grid a:hover .panel { background: var(--ink-750); }
+
+.join-start, .join-denied, .join-live { min-height: 100dvh; background: var(--ink-900); }
+.join-start { padding: 24px; display: grid; grid-template-rows: auto 1fr; }
+.join-start > .wordmark, .join-denied > .wordmark { justify-self: start; }
+.join-start > button { width: min(660px, 100%); min-height: min(65dvh, 560px); margin: auto; padding: 36px; border: 1px solid var(--pulse); border-radius: var(--r-lg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: var(--pulse); color: var(--ink-900); cursor: pointer; }
+.join-start > button:disabled { opacity: .65; cursor: wait; }
+.join-start > button span { max-width: 8ch; font-family: "Archivo", sans-serif; font-size: clamp(3.2rem, 11vw, 7rem); font-weight: 800; line-height: .86; letter-spacing: -.05em; text-align: center; }
+.join-start > button small { font-family: "JetBrains Mono", monospace; font-size: .6875rem; letter-spacing: .12em; }
+.join-denied { padding: 24px; display: grid; grid-template-rows: auto 1fr; }
+.join-denied > div { width: min(640px, 100%); margin: auto; }
+.join-denied h1 { margin: 14px 0 24px; }
+.join-denied p { max-width: 48ch; }
+.join-denied .button { margin: 12px 8px 0 0; display: inline-flex; align-items: center; }
+.join-kicker { color: var(--pulse); font-family: "JetBrains Mono", monospace; font-size: .6875rem; letter-spacing: .14em; }
+.join-live > header { height: 56px; padding: 0 20px; border-bottom: 1px solid var(--ink-700); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.join-connection { color: var(--haze); font-family: "JetBrains Mono", monospace; font-size: .625rem; letter-spacing: .06em; }
+.join-connection i { width: 8px; height: 8px; margin-right: 7px; border: 1px solid currentColor; border-radius: 50%; display: inline-block; }
+.join-connection--flowing { color: var(--sage); }
+.join-connection--flowing i { background: currentColor; }
+.join-connection--retrying, .join-connection--misconfigured { color: var(--rust); }
+.join-live__body { width: min(calc(100% - 32px), 680px); margin: 0 auto; padding: 44px 0 64px; }
+.join-energy { margin: 8px 0 4px; display: block; font-family: "Archivo", sans-serif; font-size: clamp(6rem, 28vw, 11rem); line-height: .8; font-variant-numeric: tabular-nums; letter-spacing: -.07em; }
+.join-energy-rule { height: 4px; margin-top: 24px; background: var(--ink-700); }
+.join-energy-rule i { height: 100%; display: block; background: var(--pulse); transition: width 120ms linear; }
+.join-trace { height: 190px; margin: 28px 0 0; border: 1px solid var(--ink-700); display: grid; place-items: center; overflow: hidden; background: var(--ink-800); }
+.join-trace > span { color: var(--haze-dim); font-family: "JetBrains Mono", monospace; font-size: .625rem; letter-spacing: .08em; }
+.join-trace svg { width: 100%; height: 100%; }
+.join-trace path { fill: none; stroke: var(--pulse); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.join-metrics { border: 1px solid var(--ink-700); border-top: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+.join-metrics > div { min-width: 0; padding: 14px; }
+.join-metrics > div + div { border-left: 1px solid var(--ink-700); }
+.join-metrics span, .join-session { display: block; color: var(--haze-dim); font-family: "JetBrains Mono", monospace; font-size: .625rem; letter-spacing: .08em; }
+.join-metrics strong { margin-top: 4px; display: block; overflow: hidden; color: var(--bone); font-family: "Archivo", sans-serif; font-size: 1.35rem; text-overflow: ellipsis; white-space: nowrap; }
+.join-keep-awake { margin-top: 16px; display: flex; align-items: center; gap: 8px; color: var(--haze); font-family: "JetBrains Mono", monospace; font-size: .625rem; letter-spacing: .08em; }
+.join-keep-awake > span { width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 50%; }
+.join-keep-awake > span.is-awake { border-color: var(--sage); background: var(--sage); }
+.join-warning { margin: 16px 0 0; padding: 12px; border: 1px solid var(--rust); color: var(--rust); font-family: "JetBrains Mono", monospace; font-size: .6875rem; }
+.join-end { width: 100%; min-height: 58px; margin-top: 28px; border: 1px solid var(--bone); background: var(--bone); color: var(--ink-900); font-family: "JetBrains Mono", monospace; font-size: .75rem; font-weight: 700; letter-spacing: .08em; cursor: pointer; }
+.join-end:disabled { opacity: .6; cursor: wait; }
+.join-session { margin-top: 12px; text-align: center; }
 
 .artist-topbar { min-height: 72px; }
 .artist-header-meta { min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; font-family: "JetBrains Mono", monospace; font-size: .6875rem; letter-spacing: .07em; font-variant-numeric: tabular-nums; }
@@ -318,6 +359,11 @@ p { color: var(--haze); font-size: .9375rem; line-height: 1.55; }
   .song-row { grid-template-columns: 30px minmax(112px, 1fr) 68px 46px; gap: 8px; }
   .share-card { width: 100%; min-height: 0; }
   .route-grid { grid-template-columns: 1fr; }
+  .join-start { padding: 16px; }
+  .join-start > button { min-height: 72dvh; }
+  .join-live__body { padding-top: 36px; }
+  .join-metrics > div { padding: 12px 9px; }
+  .join-metrics strong { font-size: 1.05rem; }
   .artist-topbar { min-height: 0; padding-top: 14px; padding-bottom: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
   .artist-topbar .wordmark { max-width: 12ch; line-height: 1.15; }
   .artist-header-meta { max-width: 100%; align-items: flex-start; }

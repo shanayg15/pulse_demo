@@ -25,6 +25,8 @@ export type CompactCue = Readonly<{
 }>;
 
 export type CompactSession = Readonly<{
+  source: "band" | "phone" | "sim";
+  hasLight: boolean;
   show: Readonly<{ artist: string; venue: string; stage: string; date: string }>;
   setlist: readonly CompactSong[];
   perSong: readonly CompactSessionSong[];

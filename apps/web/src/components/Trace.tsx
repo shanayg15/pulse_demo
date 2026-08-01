@@ -137,7 +137,7 @@ export function Trace({
       onPointerUp={() => setDragging(false)}
       onPointerLeave={() => { setDragging(false); setHoverIndex(null); }}
     >
-      <svg viewBox={`0 0 ${width} ${height}`} height={height} role="img" aria-label="Crowd body response and stage light across the set" preserveAspectRatio="none">
+      <svg viewBox={`0 0 ${width} ${height}`} height={height} role="img" aria-label={showLight ? "Crowd body response and stage light across the set" : "Body response across the set"} preserveAspectRatio="none">
         <defs>
           <clipPath id={clipId}><rect width={width} height={height} /></clipPath>
         </defs>
