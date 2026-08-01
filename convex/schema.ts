@@ -21,6 +21,8 @@ export default defineSchema({
     title: v.string(),
     startAt: v.number(),
     endAt: v.number(),
+    scheduledStartAt: v.optional(v.number()),
+    scheduledEndAt: v.optional(v.number()),
     lightingNote: v.optional(v.string()),
   })
     .index("by_show", ["showId"])
@@ -120,6 +122,27 @@ export default defineSchema({
     confidence: v.optional(v.number()),
     evidence: v.optional(v.string()),
   }).index("by_show_time", ["showId", "at"]),
+
+  songDetectionState: defineTable({
+    showId: v.id("shows"),
+    status: v.union(
+      v.literal("idle"),
+      v.literal("candidate"),
+      v.literal("accepted"),
+      v.literal("held"),
+      v.literal("no_signal"),
+      v.literal("unconfigured"),
+      v.literal("error"),
+    ),
+    candidateSongId: v.optional(v.id("songs")),
+    candidateIndex: v.optional(v.number()),
+    consecutive: v.number(),
+    lastResultAt: v.number(),
+    lastAcceptedAt: v.optional(v.number()),
+    operatorOverrideUntil: v.optional(v.number()),
+    confidence: v.optional(v.number()),
+    evidence: v.optional(v.string()),
+  }).index("by_show", ["showId"]),
 
   demoControl: defineTable({
     showId: v.id("shows"),

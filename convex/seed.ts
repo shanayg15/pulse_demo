@@ -8,6 +8,7 @@ const tables = v.union(
   v.literal("crowdTraceBuckets"),
   v.literal("songStats"),
   v.literal("songBoundaries"),
+  v.literal("songDetectionState"),
   v.literal("aiCache"),
   v.literal("deviceHeartbeats"),
   v.literal("demoControl"),
@@ -63,7 +64,12 @@ export const initialize = mutation({
     const showId = await ctx.db.insert("shows", { ...show, isLive: false });
     const songIds: string[] = [];
     for (const song of songs) {
-      const songId = await ctx.db.insert("songs", { showId, ...song });
+      const songId = await ctx.db.insert("songs", {
+        showId,
+        ...song,
+        scheduledStartAt: song.startAt,
+        scheduledEndAt: song.endAt,
+      });
       songIds.push(songId);
       await ctx.db.insert("songBoundaries", {
         showId,
@@ -239,7 +245,12 @@ export const replaceSetlist = mutation({
     const boundaries = await ctx.db.query("songBoundaries").withIndex("by_show_time", (q) => q.eq("showId", show._id)).collect();
     for (const document of [...stats, ...boundaries, ...existing]) await ctx.db.delete(document._id);
     for (const song of songs) {
-      const songId = await ctx.db.insert("songs", { showId: show._id, ...song });
+      const songId = await ctx.db.insert("songs", {
+        showId: show._id,
+        ...song,
+        scheduledStartAt: song.startAt,
+        scheduledEndAt: song.endAt,
+      });
       await ctx.db.insert("songBoundaries", {
         showId: show._id,
         songId,

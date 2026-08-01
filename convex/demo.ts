@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { toVirtual } from "./lib/clock";
+import { clearLiveAlignment } from "./lib/songWindows";
 
 const DEFAULT_TIME_SCALE = 60;
 const DEFAULT_SIM_FANS = 0;
@@ -23,12 +24,14 @@ export const status = query({
   handler: async (ctx, { showSlug }) => {
     const show = await ctx.db.query("shows").withIndex("by_slug", (q) => q.eq("slug", showSlug)).unique();
     if (!show) return null;
-    const [storedControl, songs, sessions, devices, caches] = await Promise.all([
+    const [storedControl, songs, sessions, devices, caches, boundaries, detection] = await Promise.all([
       ctx.db.query("demoControl").withIndex("by_show", (q) => q.eq("showId", show._id)).unique(),
       ctx.db.query("songs").withIndex("by_show", (q) => q.eq("showId", show._id)).collect(),
       ctx.db.query("sessions").withIndex("by_show", (q) => q.eq("showId", show._id)).collect(),
       ctx.db.query("deviceHeartbeats").collect(),
       ctx.db.query("aiCache").collect(),
+      ctx.db.query("songBoundaries").withIndex("by_show_time", (q) => q.eq("showId", show._id)).collect(),
+      ctx.db.query("songDetectionState").withIndex("by_show", (q) => q.eq("showId", show._id)).unique(),
     ]);
     const control = storedControl ?? controlFor(show._id, show.startedAt);
     const now = Date.now();
@@ -40,17 +43,22 @@ export const status = query({
       : relevantCache.some(({ status: cacheStatus }) => cacheStatus === "pending")
         ? "generating" as const
         : "ready" as const;
+    const virtualNow = control.state === "recording"
+      ? toVirtual(now, control)
+      : control.state === "paused" && control.pausedAt
+        ? toVirtual(control.pausedAt, control)
+        : control.state === "stopped"
+          ? toVirtual(control.lastTickAt, control)
+          : control.virtualStartAt;
+    const lastLiveBoundary = boundaries
+      .filter(({ at, source }) => source !== "scheduled" && at <= virtualNow)
+      .sort((left, right) => left.at - right.at)
+      .at(-1) ?? null;
     return {
       show,
       control,
       now,
-      virtualNow: control.state === "recording"
-        ? toVirtual(now, control)
-        : control.state === "paused" && control.pausedAt
-          ? toVirtual(control.pausedAt, control)
-          : control.state === "stopped"
-            ? toVirtual(control.lastTickAt, control)
-            : control.virtualStartAt,
+      virtualNow,
       songs: songs.sort((a, b) => a.order - b.order),
       devices: devices.map((device) => {
         const deltaPackets = device.packetsTotal - (device.previousPacketsTotal ?? device.packetsTotal);
@@ -68,6 +76,11 @@ export const status = query({
         totalSessions: sessions.length,
       },
       aiStatus,
+      alignment: {
+        lastBoundary: lastLiveBoundary,
+        detection,
+        scheduledBoundaries: boundaries.filter(({ source }) => source === "scheduled").length,
+      },
     };
   },
 });
@@ -96,6 +109,7 @@ export const start = mutation({
       ctx.db.query("sessions").withIndex("by_show", (q) => q.eq("showId", show._id)).collect(),
       ctx.db.query("deviceHeartbeats").collect(),
     ]);
+    await clearLiveAlignment(ctx, show._id);
     const oldRealSessions = oldSessions.filter(({ source }) => source !== "sim");
     const runId = now.toString(36).toUpperCase();
     const sessionKeys: string[] = [];
@@ -241,8 +255,9 @@ export const reset = mutation({
     });
     await ctx.db.patch(showId, {
       isLive: false,
-      endedAt: songs.reduce((latest, song) => Math.max(latest, song.endAt), show.startedAt),
+      endedAt: songs.reduce((latest, song) => Math.max(latest, song.scheduledEndAt ?? song.endAt), show.startedAt),
     });
+    await clearLiveAlignment(ctx, showId);
     if (targets.length > 0 || scope === "all") {
       await ctx.scheduler.runAfter(0, internal.demo.clearSessionsBatch, { showId, includeSim: scope === "all" });
     }

@@ -140,7 +140,7 @@ const makeReading = (heroIndex, t, seq) => {
   return { t, vt: t, seq, energy, swing, jumps, sway, light };
 };
 
-const tableOrder = ["readings", "crowdBuckets", "crowdTraceBuckets", "songStats", "songBoundaries", "aiCache", "deviceHeartbeats", "demoControl", "sessions", "songs", "shows"];
+const tableOrder = ["readings", "crowdBuckets", "crowdTraceBuckets", "songStats", "songBoundaries", "songDetectionState", "aiCache", "deviceHeartbeats", "demoControl", "sessions", "songs", "shows"];
 for (const table of tableOrder) {
   while (await client.mutation(api.seed.clearTable, { table }) > 0) {}
 }

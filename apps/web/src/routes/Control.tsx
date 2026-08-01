@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Eyebrow } from "../components/ui";
 import { ResetHoldButton, useDemoTransport } from "../components/DemoTransport";
+import { SongAlignmentPanel } from "../components/SongAlignmentPanel";
 import { formatClock, formatTime } from "../lib/format";
 
 function liveClock(control: {
@@ -96,6 +97,16 @@ export function Control() {
           <span>SPEED {status.control.timeScale}×</span>
         </section>
 
+        <SongAlignmentPanel
+          showId={status.show._id}
+          songs={status.songs}
+          currentSongId={currentSong?._id}
+          transportState={transport.state}
+          scheduledBoundaries={status.alignment.scheduledBoundaries}
+          lastBoundary={status.alignment.lastBoundary}
+          detection={status.alignment.detection}
+        />
+
         <section className="control-section">
           <Eyebrow>Devices</Eyebrow>
           <div className="device-list">
@@ -103,7 +114,7 @@ export function Control() {
               <div className="device-row" key={device.deviceId}>
                 <span className={`status-dot ${device.online ? "status-dot--online" : ""}`} />
                 <strong>{device.deviceId}</strong>
-                <span>{device.online ? `${device.packetsPerSecond.toFixed(1)} PKT/S` : `NO PACKETS FOR ${Math.max(0, Math.floor((now - device.lastSeenAt) / 1_000))}S`}</span>
+                <span>{device.online ? `${device.packetsPerSecond.toFixed(1)} PKT/S` : device.lastSeenAt <= 0 ? "ARMED · NO PACKETS YET" : `NO PACKETS FOR ${Math.max(0, Math.floor((now - device.lastSeenAt) / 1_000))}S`}</span>
                 <span>{device.lastEnergy.toFixed(2)} BODY</span>
                 <span>{device.lastLight.toFixed(2)} LIGHT</span>
                 <span>{device.rttMs ? `${Math.round(device.rttMs)} MS` : "— MS"}</span>

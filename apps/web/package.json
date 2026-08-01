@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node --max-old-space-size=48 ../../node_modules/typescript/bin/tsc --noEmit && vite build --configLoader native",
+    "build": "node --max-old-space-size=40 ../../node_modules/typescript/bin/tsc --noEmit && vite build --configLoader native",
     "preview": "vite preview",
-    "typecheck": "node --max-old-space-size=48 ../../node_modules/typescript/bin/tsc --noEmit"
+    "typecheck": "node --max-old-space-size=40 ../../node_modules/typescript/bin/tsc --noEmit"
   },
   "dependencies": {
     "@pulse/contract": "*",
