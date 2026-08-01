@@ -1,0 +1,36 @@
+{
+  "name": "pulse",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npx convex dev\" \"npm -w apps/web run dev -- --host\"",
+    "seed": "node scripts/seed.mjs",
+    "seed:reset": "node scripts/seed.mjs --reset",
+    "sim": "node scripts/simulate.mjs --fans 40 --speed 60",
+    "sim:live": "node scripts/simulate.mjs --fans 1 --device band-99 --session OSL-DEMO --live",
+    "bridge": "node scripts/serial-bridge.mjs",
+    "prewarm": "node scripts/prewarm.mjs",
+    "build": "npm -w apps/web run build",
+    "typecheck": "tsc --noEmit && npm -w apps/web run typecheck",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@pulse/contract": "*",
+    "convex": "^1.43.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.2",
+    "concurrently": "^10.0.4",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
+

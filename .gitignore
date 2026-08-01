@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.local
+.convex/
+convex/_generated/
+.DS_Store
+coverage/
+
