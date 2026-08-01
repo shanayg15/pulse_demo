@@ -6,4 +6,4 @@ dist/
 convex/_generated/
 .DS_Store
 coverage/
-
+*.tsbuildinfo
