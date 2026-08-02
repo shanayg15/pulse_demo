@@ -48,9 +48,17 @@ const VIEW_HEIGHT = 720;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.25;
 const ZOOM_STEP = .25;
-const WASH_COLORS = ["255,79,135", "154,124,255", "91,214,255"] as const;
+const FRAME_INTERVAL = 1_000 / 30;
+const ENERGY_TRANSITION_MS = 220;
+const WASH_RIGS = [
+  { screenX: .265, worldX: 235, side: -1, color: "91,214,255" },
+  { screenX: .292, worldX: 280, side: -1, color: "154,124,255" },
+  { screenX: .708, worldX: 720, side: 1, color: "255,79,135" },
+  { screenX: .735, worldX: 765, side: 1, color: "91,214,255" },
+] as const;
 const LASER_COLORS = ["91,214,255", "255,79,135", "154,124,255"] as const;
 const FIXTURE_COLORS = ["#5bd6ff", "#9a7cff", "#ff4f87"] as const;
+const FIXTURE_X = [.252, .268, .284, .3, .7, .716, .732, .748] as const;
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, value));
@@ -119,11 +127,12 @@ function drawScene(
   canvas: HTMLCanvasElement,
   props: DrawableSceneProps,
   interpolatedEnergy: number,
+  interpolatedPhase: number,
 ) {
   const bounds = canvas.getBoundingClientRect();
   const width = Math.max(1, bounds.width);
   const height = Math.max(1, bounds.height);
-  const density = Math.min(window.devicePixelRatio || 1, 1.5);
+  const density = Math.min(window.devicePixelRatio || 1, width < 600 ? 1 : 1.2);
   const pixelWidth = Math.round(width * density);
   const pixelHeight = Math.round(height * density);
   if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -131,7 +140,7 @@ function drawScene(
     canvas.height = pixelHeight;
   }
 
-  const context = canvas.getContext("2d", { alpha: false });
+  const context = canvas.getContext("2d", { alpha: false, desynchronized: true });
   if (!context) return;
   context.setTransform(density, 0, 0, density, 0, 0);
   context.clearRect(0, 0, width, height);
@@ -187,14 +196,16 @@ function drawScene(
     const lightStrength = .12 + props.light * .26;
 
     // Soft cones and floor pools make the light feel volumetric without a 3D engine.
-    for (let lightIndex = 0; lightIndex < 3; lightIndex += 1) {
-      const sweep = Math.sin(props.phase * .17 + lightIndex * 2.2);
-      const target = project(245 + lightIndex * 255 + sweep * 145, 390 + lightIndex * 72, width, height, props.viewMode);
+    for (let lightIndex = 0; lightIndex < WASH_RIGS.length; lightIndex += 1) {
+      const rig = WASH_RIGS[lightIndex]!;
+      const sweep = Math.sin(interpolatedPhase * .17 + lightIndex * 2.2);
+      const targetX = (rig.side < 0 ? 275 : 725) + sweep * 105;
+      const target = project(targetX, 390 + (lightIndex % 2) * 115, width, height, props.viewMode);
       const origin = props.viewMode === "perspective"
-        ? { x: width * (.35 + lightIndex * .15), y: height * .145, scale: 1 }
-        : project(350 + lightIndex * 150, 112, width, height, props.viewMode);
+        ? { x: width * rig.screenX, y: height * .145, scale: 1 }
+        : project(rig.worldX, 112, width, height, props.viewMode);
       const poolRadius = (55 + props.light * 72) * target.scale;
-      const color = WASH_COLORS[lightIndex]!;
+      const color = rig.color;
       const beamGradient = context.createLinearGradient(origin.x, origin.y, target.x, target.y);
       beamGradient.addColorStop(0, `rgba(${color},${lightStrength})`);
       beamGradient.addColorStop(1, `rgba(${color},.012)`);
@@ -221,7 +232,7 @@ function drawScene(
     context.save();
     context.lineWidth = 1.5;
     for (let waveIndex = 0; waveIndex < 4; waveIndex += 1) {
-      const travel = ((props.phase * .08 + waveIndex * .24) % 1);
+      const travel = ((interpolatedPhase * .08 + waveIndex * .24) % 1);
       const waveY = 145 + travel * 480;
       const left = project(130, waveY, width, height, props.viewMode);
       const center = project(500, waveY + 22, width, height, props.viewMode);
@@ -261,7 +272,7 @@ function drawScene(
     for (let fanIndex = 0; fanIndex < props.fans.length; fanIndex += 1) {
       const fan = props.fans[fanIndex]!;
       const position = project(fan.x, fan.y, width, height, props.viewMode);
-      const localEnergy = clamp(interpolatedEnergy + fan.zoneBias + Math.sin(props.phase / 5 + fanIndex) * .045);
+      const localEnergy = clamp(interpolatedEnergy + fan.zoneBias + Math.sin(interpolatedPhase / 5 + fanIndex) * .045);
       const selected = fan.zoneId === props.selectedZoneId;
       const opacity = .28 + localEnergy * .7;
 
@@ -286,7 +297,7 @@ function drawScene(
       const hipY = position.y - bodyHeight * .18;
       const armSpan = (3.4 + localEnergy * 2.6) * position.scale;
       const armLift = (.06 + localEnergy * .36) * bodyHeight;
-      const pose = Math.sin(fanIndex * 2.17 + props.phase * .14);
+      const pose = Math.sin(fanIndex * 2.17 + interpolatedPhase * .14);
       const color = selected ? `rgba(255,246,241,${opacity})` : `rgba(255,79,135,${opacity})`;
 
       // Ground shadow gives every figure a stable position in the projected field.
@@ -308,10 +319,6 @@ function drawScene(
       context.lineTo(position.x - 1.7 * position.scale, position.y);
       context.moveTo(position.x, hipY);
       context.lineTo(position.x + 1.7 * position.scale, position.y);
-      context.lineWidth = Math.max(.9, 1.05 * position.scale);
-      context.stroke();
-
-      context.beginPath();
       context.moveTo(position.x, shoulderY);
       context.lineTo(position.x - armSpan, shoulderY - armLift * (.72 + pose * .28));
       context.moveTo(position.x, shoulderY);
@@ -332,20 +339,25 @@ function drawScene(
     context.globalCompositeOperation = "screen";
     context.lineCap = "round";
     for (let laserIndex = 0; laserIndex < 6; laserIndex += 1) {
+      const side = laserIndex < 3 ? -1 : 1;
+      const rigIndex = laserIndex % 3;
+      const screenX = side < 0 ? .25 + rigIndex * .018 : .75 - rigIndex * .018;
+      const worldX = side < 0 ? 220 + rigIndex * 28 : 780 - rigIndex * 28;
       const origin = props.viewMode === "perspective"
-        ? { x: width * (.32 + laserIndex * .072), y: height * .142, scale: 1 }
-        : project(320 + laserIndex * 72, 112, width, height, props.viewMode);
-      const sweep = Math.sin(props.phase * .21 + laserIndex * 1.35);
-      const target = project(500 + sweep * (300 + (laserIndex % 2) * 90), 620 - (laserIndex % 3) * 82, width, height, props.viewMode);
+        ? { x: width * screenX, y: height * .142, scale: 1 }
+        : project(worldX, 112, width, height, props.viewMode);
+      const sweep = Math.sin(interpolatedPhase * .21 + laserIndex * 1.35);
+      const target = project((side < 0 ? 270 : 730) + sweep * 135, 620 - rigIndex * 82, width, height, props.viewMode);
       const color = LASER_COLORS[laserIndex % LASER_COLORS.length]!;
-      const pulse = .9 + Math.sin(props.phase * .31 + laserIndex) * .1;
+      const pulse = .9 + Math.sin(interpolatedPhase * .31 + laserIndex) * .1;
       context.beginPath();
       context.moveTo(origin.x, origin.y);
       context.lineTo(target.x, target.y);
+      context.strokeStyle = `rgba(${color},${(.1 + props.light * .08) * pulse})`;
+      context.lineWidth = 3 + props.light * 2;
+      context.stroke();
       context.strokeStyle = `rgba(${color},${(.42 + props.light * .5) * pulse})`;
       context.lineWidth = .75 + props.light * .9;
-      context.shadowColor = `rgba(${color},.72)`;
-      context.shadowBlur = 5 + props.light * 7;
       context.stroke();
     }
     context.restore();
@@ -384,14 +396,16 @@ function drawScene(
 
   if (props.layers.lighting) {
     for (let fixtureIndex = 0; fixtureIndex < 8; fixtureIndex += 1) {
-      const x = width * (.32 + fixtureIndex * .052);
+      const x = width * FIXTURE_X[fixtureIndex]!;
       const y = props.viewMode === "perspective" ? height * .145 : height * .155;
       context.save();
       context.beginPath();
+      context.arc(x, y, 5 + props.light * 3, 0, Math.PI * 2);
+      context.fillStyle = `${FIXTURE_COLORS[fixtureIndex % FIXTURE_COLORS.length]!}28`;
+      context.fill();
+      context.beginPath();
       context.arc(x, y, 1.5 + props.light * 1.4, 0, Math.PI * 2);
       context.fillStyle = FIXTURE_COLORS[fixtureIndex % FIXTURE_COLORS.length]!;
-      context.shadowColor = context.fillStyle;
-      context.shadowBlur = 8 + props.light * 10;
       context.fill();
       context.restore();
     }
@@ -427,6 +441,7 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [zoom, setZoom] = useState(1);
   const renderedEnergyRef = useRef(props.energy);
+  const renderedPhaseRef = useRef(props.phase);
   const drawableProps: DrawableSceneProps = {
     energy: props.energy,
     fans: props.fans,
@@ -446,7 +461,7 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const resizeObserver = new ResizeObserver(() => drawScene(canvas, drawablePropsRef.current, renderedEnergyRef.current));
+    const resizeObserver = new ResizeObserver(() => drawScene(canvas, drawablePropsRef.current, renderedEnergyRef.current, renderedPhaseRef.current));
     resizeObserver.observe(canvas);
     return () => resizeObserver.disconnect();
   }, []);
@@ -457,14 +472,21 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
 
     let animationFrame = 0;
     const startEnergy = renderedEnergyRef.current;
+    const startPhase = props.phase < renderedPhaseRef.current ? props.phase : renderedPhaseRef.current;
     const startedAt = performance.now();
-    const duration = props.playing ? 280 : 0;
+    const duration = props.playing ? ENERGY_TRANSITION_MS : 0;
+    let lastRenderedAt = 0;
     const render = (now: number) => {
       const progress = duration === 0 ? 1 : Math.min(1, (now - startedAt) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
       const currentEnergy = startEnergy + (props.energy - startEnergy) * eased;
+      const currentPhase = startPhase + (props.phase - startPhase) * eased;
       renderedEnergyRef.current = currentEnergy;
-      drawScene(canvas, drawablePropsRef.current, currentEnergy);
+      renderedPhaseRef.current = currentPhase;
+      if (progress === 1 || now - lastRenderedAt >= FRAME_INTERVAL) {
+        drawScene(canvas, drawablePropsRef.current, currentEnergy, currentPhase);
+        lastRenderedAt = now;
+      }
       if (progress < 1) animationFrame = window.requestAnimationFrame(render);
     };
     animationFrame = window.requestAnimationFrame(render);
