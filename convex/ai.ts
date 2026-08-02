@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { z } from "zod";
 import { internal } from "./_generated/api";
-import { action, internalAction, type ActionCtx } from "./_generated/server";
+import { action, env, internalAction, type ActionCtx } from "./_generated/server";
 import { compactSession, compactShow } from "./lib/aiCompaction";
 import { fallbackRecap, fallbackSetAnalysis } from "./lib/fallbackRecap";
 import type { FanRecap, SetAnalysis } from "./lib/aiTypes";
@@ -197,7 +197,7 @@ async function structuredResponse(args: {
 }) {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.OPENAI_API_KEY}` },
     body: JSON.stringify({
       model: args.model,
       input: [
@@ -215,16 +215,25 @@ async function structuredResponse(args: {
     throw new Error(`OpenAI Responses API failed: ${message}`);
   }
   const text = outputText(data);
-  if (!text) throw new Error("OpenAI response did not contain output_text");
+  if (!text) {
+    const responseMeta = data && typeof data === "object"
+      ? data as { status?: unknown; incomplete_details?: { reason?: unknown } }
+      : undefined;
+    const status = typeof responseMeta?.status === "string" ? responseMeta.status : "unknown";
+    const reason = typeof responseMeta?.incomplete_details?.reason === "string"
+      ? responseMeta.incomplete_details.reason
+      : "unspecified";
+    throw new Error(`OpenAI response did not contain output_text (status: ${status}, reason: ${reason})`);
+  }
   return JSON.parse(text) as unknown;
 }
 
 async function generateRecapJob(ctx: ActionCtx, sessionKey: string): Promise<{ status: "ready" | "failed"; value: FanRecap }> {
   const compact = await compactSession(ctx, sessionKey);
   const fallback = fallbackRecap(compact);
-  const model = process.env.MODEL_RECAP || "deterministic-fallback";
+  const model = env.MODEL_RECAP || "deterministic-fallback";
   await ctx.runMutation(internal.aiData.setCache, { kind: "recap", refKey: sessionKey, model, status: "pending" });
-  if (!process.env.OPENAI_API_KEY || !process.env.MODEL_RECAP) {
+  if (!env.OPENAI_API_KEY || !env.MODEL_RECAP) {
     await ctx.runMutation(internal.aiData.setCache, { kind: "recap", refKey: sessionKey, model, status: "failed", json: JSON.stringify(fallback), error: "OpenAI is not configured; deterministic fallback used." });
     return { status: "failed", value: fallback };
   }
@@ -243,14 +252,14 @@ async function generateRecapJob(ctx: ActionCtx, sessionKey: string): Promise<{ s
 async function analyzeSetJob(ctx: ActionCtx, showSlug: string): Promise<{ status: "ready" | "failed"; value: SetAnalysis }> {
   const compact = await compactShow(ctx, showSlug);
   const fallback = fallbackSetAnalysis(compact);
-  const model = process.env.MODEL_ANALYSIS || "deterministic-fallback";
+  const model = env.MODEL_ANALYSIS || "deterministic-fallback";
   await ctx.runMutation(internal.aiData.setCache, { kind: "setAnalysis", refKey: showSlug, model, status: "pending" });
-  if (!process.env.OPENAI_API_KEY || !process.env.MODEL_ANALYSIS) {
+  if (!env.OPENAI_API_KEY || !env.MODEL_ANALYSIS) {
     await ctx.runMutation(internal.aiData.setCache, { kind: "setAnalysis", refKey: showSlug, model, status: "failed", json: JSON.stringify(fallback), error: "OpenAI is not configured; deterministic fallback used." });
     return { status: "failed", value: fallback };
   }
   try {
-    const generated = setAnalysisValidator.parse(await structuredResponse({ model, system: SYSTEM_ANALYSIS, input: compact, name: "set_analysis", schema: SET_ANALYSIS_SCHEMA, reasoning: "high", maxOutputTokens: 6_000 }));
+    const generated = setAnalysisValidator.parse(await structuredResponse({ model, system: SYSTEM_ANALYSIS, input: compact, name: "set_analysis", schema: SET_ANALYSIS_SCHEMA, reasoning: "low", maxOutputTokens: 8_000 }));
     await ctx.runMutation(internal.aiData.setCache, { kind: "setAnalysis", refKey: showSlug, model, status: "ready", json: JSON.stringify(generated) });
     return { status: "ready", value: generated };
   } catch (error) {

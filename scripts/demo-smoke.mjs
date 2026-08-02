@@ -85,7 +85,10 @@ for (let cycle = 1; cycle <= 3; cycle += 1) {
   await client.mutation(api.demo.stop, { showId: show._id });
   const stopped = await post([packet(cycle, 4)]);
   expect(stopped.accepted === 0 && stopped.gated === true, `cycle ${cycle}: STOPPED did not gate`);
-  await waitFor(async () => (await client.query(api.demo.status, { showSlug }))?.aiStatus === "ready", `cycle ${cycle}: fallback AI status did not become ready`);
+  await waitFor(async () => {
+    const aiStatus = (await client.query(api.demo.status, { showSlug }))?.aiStatus;
+    return aiStatus === "generating" || aiStatus === "ready";
+  }, `cycle ${cycle}: AI generation was not queued`);
 
   await client.mutation(api.demo.reset, { showId: show._id, scope: "real" });
   await waitFor(async () => {

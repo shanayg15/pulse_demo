@@ -1,6 +1,6 @@
 import { normalizePulseBatchInput, PulseBatch } from "@pulse/contract";
 import { httpRouter } from "convex/server";
-import { httpAction } from "./_generated/server";
+import { env, httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 
 const http = httpRouter();
@@ -32,7 +32,7 @@ http.route({
   path: "/ingest",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
-    if (request.headers.get("x-pulse-key") !== process.env.PULSE_INGEST_KEY) {
+    if (request.headers.get("x-pulse-key") !== env.PULSE_INGEST_KEY) {
       return json({ ok: false, error: "bad key" }, 401);
     }
 

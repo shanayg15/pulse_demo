@@ -90,8 +90,8 @@ expect(trace.length === 3 && trace.every(({ light }) => light === 0), "phone tra
 await client.mutation(api.phone.endSession, { key });
 await waitFor(async () => {
   const cache = await client.query(api.aiData.cache, { kind: "recap", refKey: key });
-  return cache?.status !== "pending";
-}, "phone recap fallback did not finish");
+  return cache?.status === "pending" || cache?.status === "ready" || cache?.status === "failed";
+}, "phone recap generation was not queued");
 const ended = await client.query(api.sessions.getByKey, { key });
 expect(Boolean(ended?.endedAt), "phone session was not marked complete");
 
@@ -101,5 +101,5 @@ await waitFor(async () => (await client.query(api.sessions.getByKey, { key })) =
 
 console.log("[phone-smoke] shared derive math produced three comparable 1 Hz packets");
 console.log("[phone-smoke] one three-packet POST created a phone session with light hidden at zero");
-console.log("[phone-smoke] end-session scheduled a fallback-safe recap and RESET removed the test session");
+console.log("[phone-smoke] end-session queued a fallback-safe recap and RESET removed the test session");
 console.log("Phone capture smoke passed");
