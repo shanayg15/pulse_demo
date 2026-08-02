@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery, mutation } from "./_generated/server";
+import { env, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { toVirtual } from "./lib/clock";
 import { applySongBoundary } from "./lib/songWindows";
 
@@ -122,7 +122,7 @@ export const recordDetection = internalMutation({
       });
       return { accepted: false, reason: "operator_override", songIndex, confidence };
     }
-    const minimum = Number(process.env.SONG_DETECT_MIN_CONFIDENCE ?? "0.7");
+    const minimum = Number(env.SONG_DETECT_MIN_CONFIDENCE ?? "0.7");
     if (!candidate || songIndex === 0 || confidence < minimum) {
       await persist({ status: "held", consecutive: 0, confidence, evidence });
       return { accepted: false, reason: songIndex === 0 ? "not_in_setlist" : "low_confidence", songIndex, confidence };

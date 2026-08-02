@@ -43,4 +43,13 @@ const client = new ConvexHttpClient(process.env.VITE_CONVEX_URL);
 const showSlug = typeof input.showSlug === "string" ? input.showSlug : process.env.VITE_DEFAULT_SHOW;
 if (!showSlug) throw new Error("Setlist input needs showSlug, or set VITE_DEFAULT_SHOW");
 const result = await client.mutation(api.seed.replaceSetlist, { showSlug, songs });
-console.log(`[setlist] ${result.changed ? "imported" : "already current"}: ${result.count} songs · JamBase-compatible source`);
+console.log(`[setlist] ${result.changed ? "imported" : "already current"}: ${result.count} songs · provided show input`);
+
+const jambase = await client.action(api.jambase.syncEvent, { showSlug });
+if (jambase.status === "ready") {
+  console.log(`[jambase] linked ${jambase.name ?? "event"} · ${jambase.venue ?? jambase.id}`);
+} else if (jambase.status === "unconfigured") {
+  console.log("[jambase] not configured · set JAMBASE_API_KEY in Convex to link the event");
+} else {
+  console.log("[jambase] no exact event matched the artist and show date; the provided setlist remains intact");
+}

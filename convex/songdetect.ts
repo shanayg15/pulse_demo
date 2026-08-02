@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, query, type ActionCtx } from "./_generated/server";
+import { action, env, query, type ActionCtx } from "./_generated/server";
 
 const outputText = (payload: unknown) => {
   if (!payload || typeof payload !== "object") return "";
@@ -23,9 +23,9 @@ const outputText = (payload: unknown) => {
 };
 
 const configured = () => Boolean(
-  process.env.OPENAI_API_KEY
-  && process.env.MODEL_TRANSCRIBE
-  && process.env.MODEL_ANALYSIS,
+  env.OPENAI_API_KEY
+  && env.MODEL_TRANSCRIBE
+  && env.MODEL_ANALYSIS,
 );
 
 type DetectionResult = {
@@ -41,10 +41,10 @@ export const config = query({
   args: {},
   handler: () => ({
     configured: configured(),
-    intervalS: Math.max(12, Number(process.env.SONG_DETECT_INTERVAL_S ?? "15") || 15),
-    minConfidence: Math.min(1, Math.max(0, Number(process.env.SONG_DETECT_MIN_CONFIDENCE ?? "0.7") || 0.7)),
-    transcriptionModelSet: Boolean(process.env.MODEL_TRANSCRIBE),
-    analysisModelSet: Boolean(process.env.MODEL_ANALYSIS),
+    intervalS: Math.max(12, Number(env.SONG_DETECT_INTERVAL_S ?? "15") || 15),
+    minConfidence: Math.min(1, Math.max(0, Number(env.SONG_DETECT_MIN_CONFIDENCE ?? "0.7") || 0.7)),
+    transcriptionModelSet: Boolean(env.MODEL_TRANSCRIBE),
+    analysisModelSet: Boolean(env.MODEL_ANALYSIS),
   }),
 });
 
@@ -86,12 +86,12 @@ export const identify = action({
       return persistHold(ctx, { showId, outcome: "error", evidence: "The show or its setlist is unavailable." });
     }
 
-    const token = process.env.OPENAI_API_KEY!;
+    const token = env.OPENAI_API_KEY!;
     try {
       const form = new FormData();
       const extension = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
       form.append("file", new Blob([audio], { type: mimeType || "audio/webm" }), `pulse-window.${extension}`);
-      form.append("model", process.env.MODEL_TRANSCRIBE!);
+      form.append("model", env.MODEL_TRANSCRIBE!);
       form.append("response_format", "json");
       const transcriptionResponse = await fetch("https://api.openai.com/v1/audio/transcriptions", {
         method: "POST",
@@ -120,7 +120,7 @@ export const identify = action({
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: process.env.MODEL_ANALYSIS!,
+          model: env.MODEL_ANALYSIS!,
           input: [
             {
               role: "system",
@@ -162,7 +162,7 @@ export const identify = action({
         evidence?: unknown;
       };
       const confidence = typeof raw.confidence === "number" ? Math.min(1, Math.max(0, raw.confidence)) : 0;
-      const minimum = Math.min(1, Math.max(0, Number(process.env.SONG_DETECT_MIN_CONFIDENCE ?? "0.7") || 0.7));
+      const minimum = Math.min(1, Math.max(0, Number(env.SONG_DETECT_MIN_CONFIDENCE ?? "0.7") || 0.7));
       const requestedIndex = typeof raw.song_index === "number" && Number.isInteger(raw.song_index) ? raw.song_index : 0;
       const songIndex = confidence >= minimum ? requestedIndex : 0;
       const evidence = typeof raw.evidence === "string" && raw.evidence.trim()

@@ -202,7 +202,8 @@ export function Artist({ showSlug }: { showSlug: string }) {
         </Panel>
 
         <footer className="artist-provenance">
-          <span>Setlist · JamBase</span>
+          <span>Setlist · provided show input</span>
+          {show.jambaseUrl ? <a href={show.jambaseUrl} rel="nofollow">Event data · JamBase</a> : <span>Event data · local demo</span>}
           <span>Sensor data · {totalCount.toLocaleString()} fans, 1 Hz · {liveCount.toLocaleString()} real · {simulatedCount.toLocaleString()} simulated</span>
           <span>Live overlay · {liveLabel}</span>
         </footer>

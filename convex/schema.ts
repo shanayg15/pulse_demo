@@ -12,6 +12,7 @@ export default defineSchema({
     startedAt: v.number(),
     endedAt: v.optional(v.number()),
     jambaseId: v.optional(v.string()),
+    jambaseUrl: v.optional(v.string()),
     isLive: v.boolean(),
   }).index("by_slug", ["slug"]),
 
