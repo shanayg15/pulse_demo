@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClient.h>
 #include <WiFiClientSecure.h>
-#include <Adafruit_MPU6050.h>
+#include "mpu_clone.h"   // clone-tolerant stand-in for Adafruit_MPU6050 (WHO_AM_I 0x72)
 #include <Adafruit_Sensor.h>
 #include <Adafruit_SSD1306.h>
 #include <Adafruit_GFX.h>
@@ -35,7 +35,7 @@ static const size_t PACKET_MAX = 224;
 static const float RAD_TO_DPS = 57.2957795f;
 
 // ---- Peripherals ----------------------------------------------------------
-Adafruit_MPU6050 mpu;
+MpuClone mpu;
 Adafruit_SSD1306 display(128, 64, &Wire, -1);
 bool mpuOk = false;
 bool oledOk = false;
@@ -91,6 +91,31 @@ uint32_t ledPhaseMs = 0;
 enum LedMode { LED_BOOT, LED_STREAMING, LED_BUFFERING };
 LedMode ledMode = LED_BOOT;
 
+// ---- Motion-reactive LED --------------------------------------------------
+// `energy` is only produced once per second at window close, which is far too
+// coarse to blink to. sampleOnce() feeds ledMotion at 50 Hz instead: fast
+// attack so a hit lands instantly, slow decay so the colour glides back down.
+static const float LED_SWING_FULL_DPS = 400.0f;  // arm speed treated as "full tilt"
+static const float LED_ATTACK = 0.45f;
+static const float LED_DECAY = 0.025f;
+static const float LED_HUE_DRIFT_TPS = 0.03f;    // hue turns/sec at rest -- the slow fade
+static const float LED_HUE_RUSH_TPS = 0.15f;     // additional turns/sec at full motion
+// Continuous drift alone makes every flash in a burst the same colour, because
+// the hue barely moves between two blinks 90ms apart. Stepping the hue on each
+// blink is what makes consecutive flashes read as distinct colours.
+static const float LED_HUE_STEP_MIN = 0.02f;     // still: successive breaths barely differ
+static const float LED_HUE_STEP_MAX = 0.40f;     // moving: ~2.5 flashes to cross the whole wheel
+static const float LED_SAT_MIN = 0.80f;          // washed pastels read as "same colour"; stay vivid
+static const float LED_BLINK_MIN_HZ = 0.22f;     // slow breath when still
+static const float LED_BLINK_MAX_HZ = 11.0f;     // hard strobe when thrashing
+static const float LED_FLOOR = 0.08f;            // never fully dark: also the power-bank keepalive
+static const uint32_t LED_UPDATE_US = 10000;     // 100 Hz is smooth and leaves the sampler headroom
+
+float ledMotion = 0.0f;                          // 0..1, enveloped
+float ledHue = 0.0f;                             // 0..1, wraps
+float ledPhase = 0.0f;                           // blink phase, wraps
+uint32_t ledLastUs = 0;
+
 // ===========================================================================
 // LED
 // ===========================================================================
@@ -127,7 +152,36 @@ static void ledSetup() {
   ledWrite(0, 0, 0);
 }
 
+// Gamma 2.0 on the way out. Without it the bottom of every fade collapses into
+// a hard step, which is exactly where slow crossfades spend most of their time.
+static void hsvToRgb(float h, float s, float v, int &r, int &g, int &b) {
+  h -= floorf(h);
+  float i = floorf(h * 6.0f);
+  float f = h * 6.0f - i;
+  float p = v * (1.0f - s);
+  float q = v * (1.0f - f * s);
+  float t = v * (1.0f - (1.0f - f) * s);
+  float rf, gf, bf;
+  switch (((int)i) % 6) {
+    case 0:  rf = v; gf = t; bf = p; break;
+    case 1:  rf = q; gf = v; bf = p; break;
+    case 2:  rf = p; gf = v; bf = t; break;
+    case 3:  rf = p; gf = q; bf = v; break;
+    case 4:  rf = t; gf = p; bf = v; break;
+    default: rf = v; gf = p; bf = q; break;
+  }
+  r = (int)(rf * rf * 255.0f + 0.5f);
+  g = (int)(gf * gf * 255.0f + 0.5f);
+  b = (int)(bf * bf * 255.0f + 0.5f);
+}
+
 static void serviceLed() {
+  uint32_t nowUs = micros();
+  if ((uint32_t)(nowUs - ledLastUs) < LED_UPDATE_US) return;
+  float dt = (nowUs - ledLastUs) / 1000000.0f;
+  ledLastUs = nowUs;
+  if (dt <= 0.0f || dt > 0.25f) dt = 0.01f;      // first call, or after a long stall
+
   uint32_t now = millis();
   if (now < peakFlashUntilMs) {          // 200 ms hot pink
     ledWrite(255, 20, 120);
@@ -148,9 +202,35 @@ static void serviceLed() {
       break;
     }
     case LED_STREAMING:
-    default:
-      ledWrite(2, 0, 0);                  // near-off, holds ~a few mA of load
+    default: {
+      float m = ledMotion < 0.0f ? 0.0f : (ledMotion > 1.0f ? 1.0f : ledMotion);
+
+      // Hue always drifts, and sweeps harder the more you move -- so standing
+      // still still evolves, it just takes its time getting there.
+      ledHue += dt * (LED_HUE_DRIFT_TPS + LED_HUE_RUSH_TPS * m);
+      ledHue -= floorf(ledHue);
+
+      // Squared, so gentle movement stays a breath instead of snapping to strobe.
+      float hz = LED_BLINK_MIN_HZ + (LED_BLINK_MAX_HZ - LED_BLINK_MIN_HZ) * m * m;
+      ledPhase += dt * hz;
+      if (ledPhase >= 1.0f) {             // a blink just completed
+        ledHue += LED_HUE_STEP_MIN + (LED_HUE_STEP_MAX - LED_HUE_STEP_MIN) * m;
+        ledHue -= floorf(ledHue);
+      }
+      ledPhase -= floorf(ledPhase);
+
+      float wave = 0.5f * (1.0f - cosf(ledPhase * 2.0f * PI));
+      // Exponent climbs with motion: a wide sine at rest, narrow spikes at full.
+      // The deeper trough between spikes is what separates one colour from the next.
+      float shaped = powf(wave, 1.0f + 4.0f * m);
+      float value = LED_FLOOR + (1.0f - LED_FLOOR) * shaped;
+      float sat = LED_SAT_MIN + (1.0f - LED_SAT_MIN) * m;
+
+      int r, g, b;
+      hsvToRgb(ledHue, sat, value, r, g, b);
+      ledWrite(r, g, b);
       break;
+    }
   }
 }
 
@@ -281,7 +361,16 @@ static void sampleOnce() {
   float dx = gx - gyroBias[0];
   float dy = gy - gyroBias[1];
   float dz = gz - gyroBias[2];
-  swingOffer(sqrtf(dx * dx + dy * dy + dz * dz));
+  float swingMag = sqrtf(dx * dx + dy * dy + dz * dz);
+  swingOffer(swingMag);
+
+  // Drive the LED from the same physics, at sample rate rather than once a
+  // second. Whole-body jolts and arm speed both count -- take whichever is
+  // larger so a flick of the wrist reads as motion even when the body is still.
+  float live = fabsf(dev) / 1.5f;
+  float target = live > swingMag / LED_SWING_FULL_DPS ? live : swingMag / LED_SWING_FULL_DPS;
+  if (target > 1.0f) target = 1.0f;
+  ledMotion += (target > ledMotion ? LED_ATTACK : LED_DECAY) * (target - ledMotion);
 
   // 3. jumps (300 ms refractory, carries across windows)
   uint32_t now = millis();
@@ -503,6 +592,7 @@ static void selfTest() {
   if (mpuOk) {
     sensors_event_t a, g, temp;
     mpu.getEvent(&a, &g, &temp);
+    Serial.printf("# mpu who_am_i 0x%02X\n", mpu.whoAmI());
     Serial.printf("# imu a %.2f %.2f %.2f | g %.2f %.2f %.2f dps\n",
                   a.acceleration.x, a.acceleration.y, a.acceleration.z,
                   g.gyro.x * RAD_TO_DPS, g.gyro.y * RAD_TO_DPS, g.gyro.z * RAD_TO_DPS);
@@ -560,8 +650,10 @@ void setup() {
   Serial.println("# pulse band boot, contract v1");
 
   ledSetup();
-  Wire.begin(21, 22);
-  Wire.setClock(400000);
+  Wire.begin(PIN_SDA, PIN_SCL);
+  // 100k, not 400k: register reads are confirmed working at 100k on this build's
+  // jumper wiring, and 14 bytes/sample at 50Hz needs a fraction of the budget.
+  Wire.setClock(100000);
 
   oledOk = display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
   if (!oledOk) Serial.println("# OLED FAIL");
