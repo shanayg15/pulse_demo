@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useAction, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { ShareCard } from "../components/ShareCard";
+import { ProductNav } from "../components/ProductNav";
 import { SongTable, type FanSongRow } from "../components/SongTable";
 import { Trace } from "../components/Trace";
 import { Badge, Eyebrow, Metric, Panel, Skeleton } from "../components/ui";
@@ -98,8 +99,8 @@ export function Fan({ sessionKey }: { sessionKey: string }) {
   return (
     <main className="page fan-page">
       <header className="topbar">
-        <a className="wordmark" href="/">PULSE</a>
-        <div className="topbar__context">{session.show?.stage?.toUpperCase()} · SUN AUG 9</div>
+        <a className="wordmark wordmark--pulse" href="/">PULSE<span aria-hidden="true" /></a>
+        <ProductNav />
         <div className="fan-actions">
           {debug ? <button className="button button--quiet" type="button" disabled={regenerating} onClick={async () => { setRegenerating(true); try { await regenerateRecap({ sessionKey }); } finally { setRegenerating(false); } }}>{regenerating ? "Generating…" : "Regenerate"}</button> : null}
           <button className="button button--quiet" type="button" onClick={() => document.querySelector(".share-card")?.scrollIntoView({ behavior: "smooth" })}>Share</button>
