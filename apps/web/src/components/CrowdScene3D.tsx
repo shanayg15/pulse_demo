@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type MouseEvent } from "react";
+import { memo, useEffect, useRef, useState, type MouseEvent, type WheelEvent as ReactWheelEvent } from "react";
 
 export type MapLayer = "body" | "music" | "pyro";
 export type ViewMode = "perspective" | "overhead";
@@ -41,13 +41,20 @@ type CrowdScene3DProps = {
   onSelectZone: (zoneId: string) => void;
 };
 
-type DrawableSceneProps = Omit<CrowdScene3DProps, "onSelectZone" | "pyroLabel">;
+type DrawableSceneProps = Omit<CrowdScene3DProps, "onSelectZone" | "pyroLabel"> & { zoom: number };
 
 const VIEW_WIDTH = 1_000;
 const VIEW_HEIGHT = 720;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 2.25;
+const ZOOM_STEP = .25;
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, value));
+}
+
+function clampZoom(value: number) {
+  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(value * 100) / 100));
 }
 
 function project(x: number, y: number, width: number, height: number, viewMode: ViewMode): Point {
@@ -132,6 +139,12 @@ function drawScene(
   background.addColorStop(1, "#07080d");
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
+
+  const zoomFocus = { x: width / 2, y: height * .56 };
+  context.save();
+  context.translate(zoomFocus.x, zoomFocus.y);
+  context.scale(props.zoom, props.zoom);
+  context.translate(-zoomFocus.x, -zoomFocus.y);
 
   const floor = props.viewMode === "perspective"
     ? [
@@ -260,6 +273,13 @@ function drawScene(
     context.fillStyle = "#080910";
     context.fill();
   }
+  context.fillStyle = "rgba(207,204,214,.68)";
+  context.font = "8px JetBrains Mono, monospace";
+  context.textAlign = "center";
+  context.fillText("LANDS END", width / 2, stageTop[0]!.y + 13);
+  context.fillStyle = "#f5f2ed";
+  context.font = "700 9px JetBrains Mono, monospace";
+  context.fillText("STAGE", width / 2, stageTop[0]!.y + 25);
 
   if (props.layers.pyro) {
     for (let pyroIndex = 0; pyroIndex < 6; pyroIndex += 1) {
@@ -284,10 +304,12 @@ function drawScene(
       }
     }
   }
+  context.restore();
 }
 
 export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [zoom, setZoom] = useState(1);
   const renderedEnergyRef = useRef(props.energy);
   const drawableProps: DrawableSceneProps = {
     energy: props.energy,
@@ -300,6 +322,7 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
     selectedZoneId: props.selectedZoneId,
     viewMode: props.viewMode,
     zones: props.zones,
+    zoom,
   };
   const drawablePropsRef = useRef(drawableProps);
   drawablePropsRef.current = drawableProps;
@@ -331,17 +354,26 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
     animationFrame = window.requestAnimationFrame(render);
 
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [props.energy, props.fans, props.layers, props.light, props.phase, props.playing, props.pyroActive, props.selectedZoneId, props.viewMode, props.zones]);
+  }, [props.energy, props.fans, props.layers, props.light, props.phase, props.playing, props.pyroActive, props.selectedZoneId, props.viewMode, props.zones, zoom]);
 
   const handleSceneClick = (event: MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const bounds = canvas.getBoundingClientRect();
-    const x = event.clientX - bounds.left;
-    const y = event.clientY - bounds.top;
+    const zoomFocus = { x: bounds.width / 2, y: bounds.height * .56 };
+    const x = zoomFocus.x + (event.clientX - bounds.left - zoomFocus.x) / zoom;
+    const y = zoomFocus.y + (event.clientY - bounds.top - zoomFocus.y) / zoom;
     const zone = props.zones.find((candidate) => pointInPolygon(x, y, zonePoints(candidate, bounds.width, bounds.height, props.viewMode)));
     if (zone) props.onSelectZone(zone.id);
   };
+
+  const handleSceneWheel = (event: ReactWheelEvent<HTMLCanvasElement>) => {
+    event.preventDefault();
+    setZoom((current) => clampZoom(current + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP)));
+  };
+
+  const zoomBy = (amount: number) => setZoom((current) => clampZoom(current + amount));
+  const zoomPercent = Math.round(zoom * 100);
 
   return (
     <div className={`crowd-scene crowd-scene--${props.viewMode} ${props.pyroActive && props.layers.pyro ? "is-pyro-active" : ""}`}>
@@ -349,10 +381,17 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
         ref={canvasRef}
         className="crowd-scene__canvas"
         role="img"
-        aria-label={`3D crowd view with 250 people. ${props.zones.find(({ id }) => id === props.selectedZoneId)?.label ?? "Crowd"} selected.`}
+        aria-label={`3D crowd view with 250 people at ${zoomPercent}% zoom. ${props.zones.find(({ id }) => id === props.selectedZoneId)?.label ?? "Crowd"} selected.`}
         onClick={handleSceneClick}
+        onDoubleClick={() => setZoom(1)}
+        onWheel={handleSceneWheel}
       />
-      <div className="crowd-scene__stage-label" aria-hidden="true"><span>LANDS END</span><b>STAGE</b></div>
+      <div className="crowd-scene__zoom" role="group" aria-label="Map zoom controls">
+        <button type="button" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => zoomBy(-ZOOM_STEP)}>−</button>
+        <output aria-live="polite">{zoomPercent}%</output>
+        <button type="button" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomBy(ZOOM_STEP)}>+</button>
+        <button className="crowd-scene__reset" type="button" disabled={zoom === 1} onClick={() => setZoom(1)}>Reset</button>
+      </div>
       {props.pyroActive && props.layers.pyro ? <div className="pyro-callout"><span>▲</span><div><b>PYRO FIRING</b><strong>{props.pyroLabel}</strong></div></div> : null}
       <span className="sr-only">250 crowd members rendered across six selectable field zones.</span>
     </div>

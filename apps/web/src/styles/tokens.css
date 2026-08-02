@@ -366,10 +366,13 @@ p { color: var(--haze); font-size: .9375rem; line-height: 1.55; }
 .guide-pyro { clip-path: polygon(50% 0,100% 100%,0 100%); background: var(--beam); }
 .crowd-map { position: relative; overflow: hidden; }
 .crowd-scene { position: relative; aspect-ratio: 1000 / 670; min-height: 430px; overflow: hidden; contain: layout paint; background: #0b0c13; cursor: crosshair; }
-.crowd-scene__canvas { width: 100%; height: 100%; display: block; }
-.crowd-scene__stage-label { position: absolute; z-index: 2; top: 5.5%; left: 50%; display: grid; gap: 1px; color: var(--haze-dim); font-family: "JetBrains Mono",monospace; font-size: .48rem; letter-spacing: .14em; text-align: center; transform: translateX(-50%); pointer-events: none; }
-.crowd-scene__stage-label b { color: var(--bone); font-size: .56rem; }
-.crowd-scene--overhead .crowd-scene__stage-label { top: 6.5%; }
+.crowd-scene__canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
+.crowd-scene__zoom { position: absolute; z-index: 4; right: 14px; bottom: 14px; padding: 4px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; display: grid; grid-template-columns: 30px 50px 30px auto; align-items: center; gap: 2px; background: rgba(7,7,11,.84); box-shadow: 0 10px 34px rgba(0,0,0,.34); backdrop-filter: blur(14px); cursor: default; }
+.crowd-scene__zoom button { min-width: 30px; height: 28px; padding: 0 8px; border: 0; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--bone); font-family: "JetBrains Mono",monospace; font-size: .8rem; cursor: pointer; }
+.crowd-scene__zoom button:hover:not(:disabled) { background: var(--bone); color: var(--ink-900); }
+.crowd-scene__zoom button:disabled { color: var(--ink-600); cursor: not-allowed; }
+.crowd-scene__zoom output { color: var(--haze); font-family: "JetBrains Mono",monospace; font-size: .56rem; text-align: center; font-variant-numeric: tabular-nums; }
+.crowd-scene__zoom .crowd-scene__reset { min-width: 48px; color: var(--haze); font-size: .5rem; letter-spacing: .06em; text-transform: uppercase; }
 .crowd-scene.is-pyro-active::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 10%,rgba(255,202,105,.17),transparent 36%); pointer-events: none; animation: canvas-pyro-flash 600ms ease-out infinite alternate; }
 @keyframes canvas-pyro-flash { to { opacity: .42; } }
 .pyro-callout { position: absolute; z-index: 3; top: 18px; right: 18px; padding: 9px 12px; border: 1px solid var(--beam); border-radius: var(--r-sm); display: flex; align-items: center; gap: 10px; background: rgba(7,7,11,.88); box-shadow: 0 0 45px rgba(255,202,105,.18); }
@@ -586,6 +589,7 @@ p { color: var(--haze); font-size: .9375rem; line-height: 1.55; }
   .map-reading-guide span { white-space: normal; line-height: 1.35; }
   .crowd-map { overflow: hidden; }
   .crowd-scene { min-height: 430px; aspect-ratio: 4 / 5; }
+  .crowd-scene__zoom { right: 10px; bottom: 10px; }
   .pyro-callout { right: auto; left: 14px; }
   .map-legend { min-width: 0; padding: 8px 12px; flex-wrap: wrap; }
   .map-legend b { display: none; }
