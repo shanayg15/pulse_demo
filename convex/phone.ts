@@ -35,12 +35,17 @@ export const createSession = mutation({
 });
 
 export const endSession = mutation({
-  args: { key: v.string() },
-  handler: async (ctx, { key }) => {
+  args: { key: v.string(), generateRecap: v.optional(v.boolean()) },
+  handler: async (ctx, { key, generateRecap = true }) => {
     const session = await ctx.db.query("sessions").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (!session || session.source !== "phone") throw new Error("Phone session not found");
     const now = Date.now();
-    await ctx.db.patch(session._id, { lastSeenAt: now, endedAt: now });
+    const control = await ctx.db.query("demoControl").withIndex("by_show", (q) => q.eq("showId", session.showId)).unique();
+    const endedAt = control
+      ? toVirtual(control.state === "paused" && control.pausedAt ? control.pausedAt : control.state === "stopped" ? control.lastTickAt : now, control)
+      : session.startedAt + Math.max(0, now - session.lastSeenAt);
+    await ctx.db.patch(session._id, { lastSeenAt: now, endedAt });
+    if (!generateRecap) return { key, readingCount: session.readingCount };
     const cache = await ctx.db.query("aiCache").withIndex("by_kind_ref", (q) => q.eq("kind", "recap").eq("refKey", key)).unique();
     const pending = { model: "queued", createdAt: now, status: "pending" as const, json: undefined, error: undefined };
     if (cache) await ctx.db.patch(cache._id, pending);

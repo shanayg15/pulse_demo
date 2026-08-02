@@ -5,10 +5,12 @@ import { ArtistSongTable, type ArtistSongRow } from "../components/ArtistSongTab
 import { CueList, type Cue } from "../components/CueList";
 import { FindingList } from "../components/FindingList";
 import { ProductNav } from "../components/ProductNav";
+import { PitchdeckEntry } from "../components/PitchdeckEntry";
 import { Trace } from "../components/Trace";
 import { Eyebrow, Panel, Skeleton } from "../components/ui";
 import { parseSetAnalysis } from "../lib/ai";
 import { formatClock, formatDuration } from "../lib/format";
+import { CrowdMap } from "./CrowdMap";
 
 type Channel = "body" | "light" | "both";
 
@@ -61,6 +63,14 @@ function fallbackRead(ranking: readonly ArtistSongRow[], cues: readonly Cue[]) {
   };
 }
 
+function oneLineRead(ranking: readonly ArtistSongRow[], cues: readonly Cue[]) {
+  const top = ranking[0];
+  const strongest = [...cues].sort((left, right) => right.lift - left.lift)[0];
+  if (!top) return "Complete a live run to add the first measured crowd response to this set.";
+  if (!strongest) return `${top.song.title} currently leads the set with a ${top.score.toFixed(2)} crowd-response score.`;
+  return `${top.song.title} leads at ${top.score.toFixed(2)}; the ${strongest.type} ${formatClock(strongest.secondsIntoSong)} into ${strongest.songTitle} added ${strongest.lift.toFixed(2)} to crowd response.`;
+}
+
 export function Artist({ showSlug }: { showSlug: string }) {
   const show = useQuery(api.shows.getBySlug, { slug: showSlug });
   const queryArgs = show ? { showId: show._id } : "skip" as const;
@@ -87,6 +97,7 @@ export function Artist({ showSlug }: { showSlug: string }) {
 
   const sortedSongs = useMemo(() => [...(songs ?? [])].sort((left, right) => left.order - right.order), [songs]);
   const fallbackAnalysis = useMemo(() => fallbackRead(ranking ?? [], cues ?? []), [cues, ranking]);
+  const summaryLine = useMemo(() => oneLineRead(ranking ?? [], cues ?? []), [cues, ranking]);
   const cachedAnalysis = parseSetAnalysis(analysisCache?.json);
   const analysis = cachedAnalysis ? {
     summary: cachedAnalysis.summary,
@@ -105,7 +116,7 @@ export function Artist({ showSlug }: { showSlug: string }) {
   const overlays = (liveTraces ?? []).filter(({ points }) => points.length > 0);
 
   if (show === undefined) return <main className="page"><div className="shell"><Skeleton lines={6} /></div></main>;
-  if (show === null) return <main className="page empty-state"><Eyebrow>Set intelligence</Eyebrow><h1>Show not found</h1><p>No seeded show matches {showSlug}.</p></main>;
+  if (show === null) return <main className="page empty-state"><Eyebrow>Analytics</Eyebrow><h1>Show not found</h1><p>No seeded show matches {showSlug}.</p></main>;
   if ([songs, trace, ranking, cues, counts, liveTraces, liveWindow, demo, analysisCache].some((value) => value === undefined)) {
     return <main className="page"><div className="shell"><Skeleton lines={6} /></div></main>;
   }
@@ -121,13 +132,15 @@ export function Artist({ showSlug }: { showSlug: string }) {
         <a className="wordmark wordmark--pulse" href="/">PULSE<span aria-hidden="true" /></a>
         <ProductNav />
         <div className="artist-header-meta">
-          <strong>● {totalCount.toLocaleString()} FANS · {showDate}</strong>
+          <div className="topbar-right-row"><PitchdeckEntry /><strong>● {totalCount.toLocaleString()} FANS · {showDate}</strong></div>
           <span className="sample-chip">SAMPLE DATA · real setlist · {liveCount.toLocaleString()} real · {simulatedCount.toLocaleString()} simulated</span>
           {debug ? <button className="artist-debug-button" type="button" disabled={regenerating} onClick={async () => { setRegenerating(true); try { await regenerateAnalysis({ showSlug }); } finally { setRegenerating(false); } }}>{regenerating ? "GENERATING…" : "REGENERATE ANALYSIS"}</button> : null}
         </div>
       </header>
 
       <div className="shell artist-shell">
+        <CrowdMap embedded showSlug={showSlug} />
+
         {show.isLive ? (
           <section className="artist-live-strip" aria-label="Live crowd response">
             <strong>LIVE</strong>
@@ -142,8 +155,8 @@ export function Artist({ showSlug }: { showSlug: string }) {
         ) : null}
 
         <section className="artist-read">
-          <Eyebrow>The read</Eyebrow>
-          {aiPending ? <div className="ai-copy-skeleton ai-copy-skeleton--read"><span /><span /><span /></div> : <p>{analysis.summary}</p>}
+          <Eyebrow>Summary</Eyebrow>
+          <p title={summaryLine}>{summaryLine}</p>
         </section>
 
         <Panel className="trace-panel artist-trace-panel">

@@ -2,6 +2,8 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { mean } from "./lib/stats";
 
+const realSource = v.union(v.literal("band"), v.literal("phone"));
+
 export const getByKey = query({
   args: { key: v.string() },
   handler: async (ctx, { key }) => {
@@ -9,6 +11,31 @@ export const getByKey = query({
     if (!session) return null;
     const show = await ctx.db.get(session.showId);
     return { ...session, show };
+  },
+});
+
+export const latestBySource = query({
+  args: { showSlug: v.string(), source: realSource },
+  handler: async (ctx, { showSlug, source }) => {
+    const show = await ctx.db.query("shows").withIndex("by_slug", (index) => index.eq("slug", showSlug)).unique();
+    if (!show) return null;
+    const sessions = await ctx.db.query("sessions").withIndex("by_show", (index) => index.eq("showId", show._id)).collect();
+    return sessions
+      .filter((session) => session.source === source)
+      .sort((left, right) => right._creationTime - left._creationTime)[0] ?? null;
+  },
+});
+
+export const recentRuns = query({
+  args: { showSlug: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, { showSlug, limit = 6 }) => {
+    const show = await ctx.db.query("shows").withIndex("by_slug", (index) => index.eq("slug", showSlug)).unique();
+    if (!show) return [];
+    const sessions = await ctx.db.query("sessions").withIndex("by_show", (index) => index.eq("showId", show._id)).collect();
+    return sessions
+      .filter(({ source }) => source === "band" || source === "phone")
+      .sort((left, right) => right._creationTime - left._creationTime)
+      .slice(0, Math.max(1, Math.min(12, Math.round(limit))));
   },
 });
 

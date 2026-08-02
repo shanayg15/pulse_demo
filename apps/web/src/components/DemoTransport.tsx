@@ -14,17 +14,18 @@ export function useDemoTransport(showSlug = DEFAULT_SHOW_SLUG) {
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
 
-  const run = async (label: string, action: () => Promise<unknown>) => {
-    if (busy) return;
+  const run = async <Result,>(label: string, action: () => Promise<Result>): Promise<Result | undefined> => {
+    if (busy) return undefined;
     setBusy(label);
     setError(undefined);
     try {
-      await action();
+      return await action();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Control action failed");
     } finally {
       setBusy(undefined);
     }
+    return undefined;
   };
 
   const showId = status?.show._id;

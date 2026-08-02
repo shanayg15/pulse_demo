@@ -105,18 +105,16 @@ export const start = mutation({
       throw new Error(`Cannot START from ${existingControl.state}`);
     }
 
-    const [oldSessions, devices] = await Promise.all([
-      ctx.db.query("sessions").withIndex("by_show", (q) => q.eq("showId", show._id)).collect(),
-      ctx.db.query("deviceHeartbeats").collect(),
-    ]);
+    const devices = await ctx.db.query("deviceHeartbeats").collect();
     await clearLiveAlignment(ctx, show._id);
-    const oldRealSessions = oldSessions.filter(({ source }) => source !== "sim");
     const runId = now.toString(36).toUpperCase();
     const sessionKeys: string[] = [];
+    const armedSessions: { deviceId: string; sessionKey: string }[] = [];
     for (const device of devices.filter(({ source }) => source === "band")) {
       const suffix = device.deviceId.replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase() || "BAND";
       const sessionKey = `OSL-${runId}-${suffix}`;
       sessionKeys.push(sessionKey);
+      armedSessions.push({ deviceId: device.deviceId, sessionKey });
       await ctx.db.patch(device._id, { armedSessionKey: sessionKey });
     }
 
@@ -130,19 +128,12 @@ export const start = mutation({
       simFans: Math.max(0, Math.min(120, Math.round(simFans ?? existingControl?.simFans ?? DEFAULT_SIM_FANS))),
       lastTickAt: now,
       updatedAt: now,
-      clearingRemaining: oldRealSessions.reduce((sum, session) => sum + session.readingCount, 0),
+      clearingRemaining: 0,
     };
     if (existingControl) await ctx.db.patch(existingControl._id, nextControl);
     else await ctx.db.insert("demoControl", { showId: show._id, ...nextControl });
     await ctx.db.patch(show._id, { isLive: true, endedAt: undefined });
-    if (oldRealSessions.length > 0) {
-      await ctx.scheduler.runAfter(0, internal.demo.clearSessionsBatch, {
-        showId: show._id,
-        includeSim: false,
-        createdBefore: now,
-      });
-    }
-    return { showId: show._id, sessionKeys };
+    return { showId: show._id, sessionKeys, sessions: armedSessions };
   },
 });
 
@@ -212,10 +203,13 @@ export const stop = mutation({
     const now = Date.now();
     const stoppedVirtualAt = toVirtual(control.state === "paused" && control.pausedAt ? control.pausedAt : now, control);
     await ctx.db.patch(control._id, { state: "stopped", lastTickAt: now, updatedAt: now });
-    await ctx.db.patch(showId, { isLive: false, endedAt: stoppedVirtualAt });
+    await ctx.db.patch(showId, { isLive: false });
 
-    const realSessions = sessions.filter(({ source }) => source !== "sim");
-    for (const session of realSessions) {
+    const currentRunSessions = sessions.filter(({ source, _creationTime }) =>
+      source !== "sim" && _creationTime >= (control.startedAt ?? now),
+    );
+    for (const session of currentRunSessions) {
+      await ctx.db.patch(session._id, { endedAt: stoppedVirtualAt });
       const cached = await ctx.db.query("aiCache").withIndex("by_kind_ref", (q) => q.eq("kind", "recap").eq("refKey", session.key)).unique();
       const pending = { model: "queued", createdAt: now, status: "pending" as const, json: undefined, error: undefined };
       if (cached) await ctx.db.patch(cached._id, pending);
@@ -240,7 +234,10 @@ export const reset = mutation({
       ctx.db.query("songs").withIndex("by_show", (q) => q.eq("showId", showId)).collect(),
     ]);
     if (!control || !show) throw new Error("Demo control not found");
-    const targets = sessions.filter(({ source }) => scope === "all" || source === "band" || source === "phone");
+    const runStartedAt = control.startedAt ?? control.updatedAt;
+    const targets = sessions.filter(({ source, _creationTime }) =>
+      (scope === "all" || source === "band" || source === "phone") && _creationTime >= runStartedAt,
+    );
     const remaining = targets.reduce((sum, session) => sum + session.readingCount, 0);
     const now = Date.now();
     await ctx.db.patch(control._id, {
@@ -258,8 +255,12 @@ export const reset = mutation({
       endedAt: songs.reduce((latest, song) => Math.max(latest, song.scheduledEndAt ?? song.endAt), show.startedAt),
     });
     await clearLiveAlignment(ctx, showId);
-    if (targets.length > 0 || scope === "all") {
-      await ctx.scheduler.runAfter(0, internal.demo.clearSessionsBatch, { showId, includeSim: scope === "all" });
+    if (targets.length > 0) {
+      await ctx.scheduler.runAfter(0, internal.demo.clearSessionsBatch, {
+        showId,
+        includeSim: scope === "all",
+        createdAfter: runStartedAt,
+      });
     }
     return { clearing: remaining };
   },
@@ -291,12 +292,14 @@ export const clearSessionsBatch = internalMutation({
     showId: v.id("shows"),
     includeSim: v.boolean(),
     createdBefore: v.optional(v.number()),
+    createdAfter: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const sessions = await ctx.db.query("sessions").withIndex("by_show", (q) => q.eq("showId", args.showId)).collect();
     const session = sessions.find((candidate) =>
       (args.includeSim || candidate.source === "band" || candidate.source === "phone")
-      && (args.createdBefore === undefined || candidate._creationTime < args.createdBefore),
+      && (args.createdBefore === undefined || candidate._creationTime < args.createdBefore)
+      && (args.createdAfter === undefined || candidate._creationTime >= args.createdAfter),
     );
     const control = await ctx.db.query("demoControl").withIndex("by_show", (q) => q.eq("showId", args.showId)).unique();
     if (session) {

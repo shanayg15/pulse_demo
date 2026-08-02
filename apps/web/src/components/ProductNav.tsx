@@ -1,9 +1,7 @@
 const destinations = [
   { href: "/fan/OSL-HERO-01", label: "Recap", route: "/fan/" },
-  { href: "/artist/phoenix-lands-stage-2026", label: "Artist", route: "/artist/" },
-  { href: "/map", label: "Map", route: "/map" },
+  { href: "/artist/phoenix-lands-stage-2026", label: "Analytics", route: "/artist/" },
   { href: "/live", label: "Live", route: "/live" },
-  { href: "/join", label: "Join", route: "/join" },
 ] as const;
 
 export function ProductNav() {

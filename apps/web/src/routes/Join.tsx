@@ -19,7 +19,7 @@ export function Join() {
   const [phase, setPhase] = useState<"start" | "requesting" | "live" | "denied" | "ending" | "upload_error">("start");
   const [permissionMessage, setPermissionMessage] = useState("");
   const [sessionKey, setSessionKey] = useState(() => new URLSearchParams(location.search).get("session") ?? "");
-  const [signals, setSignals] = useState<PhoneSignals>({ energy: 0, swing: 0, jumps: 0, sway: 0, totalJumps: 0, uptimeMs: 0 });
+  const [signals, setSignals] = useState<PhoneSignals>({ energy: 0, swing: 0, jumps: 0, sway: 0, light: 0, totalJumps: 0, uptimeMs: 0 });
   const [trace, setTrace] = useState<readonly { t: number; energy: number }[]>([]);
   const [connection, setConnection] = useState<ConnectionState>("buffering");
   const [buffered, setBuffered] = useState(0);

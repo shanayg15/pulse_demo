@@ -1,27 +1,14 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
+import { CrowdScene3D, type CrowdFan, type CrowdZone, type MapLayer, type ViewMode } from "../components/CrowdScene3D";
 import { ProductNav } from "../components/ProductNav";
 import type { Cue } from "../components/CueList";
 import { Eyebrow, Skeleton } from "../components/ui";
 import { DEFAULT_SHOW_SLUG } from "../lib/config";
 import { formatClock, formatTime } from "../lib/format";
 
-type Layer = "body" | "music" | "pyro";
-
-type Zone = Readonly<{
-  id: string;
-  label: string;
-  shortLabel: string;
-  count: number;
-  bias: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}>;
-
-const ZONES: readonly Zone[] = [
+const ZONES: readonly CrowdZone[] = [
   { id: "front-left", label: "Front left", shortLabel: "FL", count: 34, bias: .07, x: 82, y: 176, width: 246, height: 174 },
   { id: "front-pit", label: "Front pit", shortLabel: "PIT", count: 42, bias: .13, x: 336, y: 176, width: 328, height: 174 },
   { id: "front-right", label: "Front right", shortLabel: "FR", count: 34, bias: .05, x: 672, y: 176, width: 246, height: 174 },
@@ -35,14 +22,37 @@ function seeded(seed: number) {
   return value - Math.floor(value);
 }
 
-const FANS = ZONES.flatMap((zone, zoneIndex) => Array.from({ length: zone.count }, (_, index) => ({
+const FANS: readonly CrowdFan[] = ZONES.flatMap((zone, zoneIndex) => Array.from({ length: zone.count }, (_, index) => ({
   id: `${zone.id}-${index}`,
   zoneId: zone.id,
+  zoneBias: zone.bias,
   x: zone.x + 18 + seeded(zoneIndex * 1_000 + index * 2) * (zone.width - 36),
   y: zone.y + 18 + seeded(zoneIndex * 1_000 + index * 2 + 1) * (zone.height - 36),
   response: .72 + seeded(zoneIndex * 2_000 + index * 3) * .56,
-  delay: seeded(zoneIndex * 3_000 + index * 5) * 1.8,
-})));
+}))).sort((left, right) => left.y - right.y);
+
+const LAYER_LABELS: Readonly<Record<MapLayer, string>> = {
+  body: "People",
+  lighting: "Lights",
+  music: "Music",
+  pyro: "Pyro",
+};
+const REFERENCE_BPM_BY_TITLE: Readonly<Record<string, number>> = {
+  "Inhale / Brighter": 120,
+  "Next to Me": 118,
+  Lately: 120,
+  "On My Knees": 120,
+  Pressure: 120,
+  "No Place": 120,
+  "Treat You Better": 122,
+  Underwater: 120,
+  "Music Is Better / Be With You": 120,
+  Alive: 122,
+  "New Sky / Take Me": 120,
+  "Sundream / Make It Happen": 120,
+  "You Were Right": 122,
+  Innerbloom: 122,
+};
 
 const PYRO_BY_LIGHTING = {
   build: { label: "Cold spark rise", icon: "✦", position: .82 },
@@ -62,8 +72,8 @@ function energyLabel(value: number) {
   return "COOLING";
 }
 
-export function CrowdMap() {
-  const show = useQuery(api.shows.getBySlug, { slug: DEFAULT_SHOW_SLUG });
+export function CrowdMap({ embedded = false, showSlug = DEFAULT_SHOW_SLUG }: { embedded?: boolean; showSlug?: string }) {
+  const show = useQuery(api.shows.getBySlug, { slug: showSlug });
   const queryArgs = show ? { showId: show._id } : "skip" as const;
   const songs = useQuery(api.shows.setlist, queryArgs);
   const trace = useQuery(api.analytics.crowdTrace, show ? { showId: show._id, bucketMs: 5_000 } : "skip");
@@ -72,15 +82,17 @@ export function CrowdMap() {
   const counts = useQuery(api.analytics.liveCounts, queryArgs);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [speed, setSpeed] = useState(4);
+  const [speed, setSpeed] = useState(1);
+  const [viewMode, setViewMode] = useState<ViewMode>("perspective");
   const [selectedZoneId, setSelectedZoneId] = useState("front-pit");
-  const [layers, setLayers] = useState<Record<Layer, boolean>>({ body: true, music: true, pyro: true });
+  const [layers, setLayers] = useState<Record<MapLayer, boolean>>({ body: true, lighting: true, music: true, pyro: true });
+  const selectZone = useCallback((zoneId: string) => setSelectedZoneId(zoneId), []);
 
   useEffect(() => {
     if (!playing || !trace?.length) return;
-    const interval = window.setInterval(() => {
+    const interval = window.setInterval(() => startTransition(() => {
       setIndex((current) => current >= trace.length - 1 ? 0 : Math.min(trace.length - 1, current + speed));
-    }, 180);
+    }), 320);
     return () => window.clearInterval(interval);
   }, [playing, speed, trace?.length]);
 
@@ -95,20 +107,25 @@ export function CrowdMap() {
   }), [sortedSongs]);
 
   if ([show, songs, trace, ranking, cues, counts].some((value) => value === undefined)) {
-    return <main className="page map-page"><div className="shell"><Skeleton lines={6} /></div></main>;
+    return embedded
+      ? <section className="analytics-map-section"><Skeleton lines={6} /></section>
+      : <main className="page map-page"><div className="shell"><Skeleton lines={6} /></div></main>;
   }
   if (!show || !trace?.length || !songs?.length) {
-    return <main className="page empty-state"><Eyebrow>Crowd map</Eyebrow><h1>Simulation unavailable</h1><p>Seed the 250-session show before opening the spatial view.</p></main>;
+    return embedded
+      ? <section className="analytics-map-section empty-state"><Eyebrow>Crowd map</Eyebrow><h2>Spatial analytics unavailable</h2></section>
+      : <main className="page empty-state"><Eyebrow>Crowd map</Eyebrow><h1>Simulation unavailable</h1><p>Seed the 250-session show before opening the spatial view.</p></main>;
   }
 
   const safeIndex = Math.min(index, trace.length - 1);
   const point = trace[safeIndex]!;
   const currentSong = sortedSongs.find((song) => point.t >= song.startAt && point.t < song.endAt) ?? sortedSongs.at(-1)!;
+  const currentBpm = REFERENCE_BPM_BY_TITLE[currentSong.title] ?? 120;
   const songRank = (ranking ?? []).findIndex(({ song }) => song._id === currentSong._id) + 1;
   const songStats = (ranking ?? []).find(({ song }) => song._id === currentSong._id);
   const selectedZone = ZONES.find(({ id }) => id === selectedZoneId) ?? ZONES[1]!;
   const selectedEnergy = clamp(point.energy + selectedZone.bias + Math.sin(safeIndex / 7 + selectedZone.x) * .025);
-  const activePyro = pyroEvents.find((event) => Math.abs(event.at - point.t) <= Math.max(14_000, speed * 5_000));
+  const activePyro = pyroEvents.find((event) => Math.abs(event.at - point.t) <= Math.max(18_000, speed * 12_000));
   const nextPyro = pyroEvents.find((event) => event.at > point.t) ?? pyroEvents[0];
   const nearestCue = (cues ?? []).reduce((nearest, cue) =>
     !nearest || Math.abs(cue.at - point.t) < Math.abs(nearest.at - point.t) ? cue : nearest
@@ -118,17 +135,18 @@ export function CrowdMap() {
   const songElapsed = Math.max(0, Math.floor((point.t - currentSong.startAt) / 1_000));
   const currentPyroLift = nearestCue && Math.abs(nearestCue.at - point.t) < 45_000 ? nearestCue.lift : point.score - point.p50;
 
-  const toggleLayer = (layer: Layer) => setLayers((current) => ({ ...current, [layer]: !current[layer] }));
+  const toggleLayer = (layer: MapLayer) => setLayers((current) => ({ ...current, [layer]: !current[layer] }));
 
+  const Container = embedded ? "section" : "main";
   return (
-    <main className="page map-page" style={{ "--map-energy": point.energy, "--map-light": point.light } as CSSProperties}>
-      <header className="topbar map-topbar">
+    <Container className={embedded ? "analytics-map-section" : "page map-page"}>
+      {embedded ? null : <header className="topbar map-topbar">
         <a className="wordmark wordmark--pulse" href="/">PULSE<span aria-hidden="true" /></a>
         <ProductNav />
-        <div className="map-live-chip"><i /> 250-BAND SIMULATION</div>
-      </header>
+        <div className="map-live-chip"><i /> {counts?.real ?? 0} REAL · {counts?.simulated ?? 0} SIMULATED</div>
+      </header>}
 
-      <div className="map-shell">
+      <div className={`map-shell ${embedded ? "map-shell--embedded" : ""}`}>
         <section className="map-masthead">
           <div>
             <Eyebrow>Spatial intelligence · Lands End</Eyebrow>
@@ -144,73 +162,46 @@ export function CrowdMap() {
         <div className="map-workspace">
           <section className="crowd-map-panel" aria-label="Interactive crowd map">
             <header className="crowd-map-panel__toolbar">
-              <div><span className="map-status-dot" /> FIELD SIGNAL</div>
-              <div className="map-layers" aria-label="Map layers">
-                {(["body", "music", "pyro"] as const).map((layer) => (
-                  <button className={layers[layer] ? "is-active" : ""} type="button" aria-pressed={layers[layer]} onClick={() => toggleLayer(layer)} key={layer}>{layer}</button>
-                ))}
+              <div className="map-toolbar-status"><span className="map-status-dot" /> FIELD SIGNAL <b>{FANS.length} PEOPLE IN VIEW</b></div>
+              <div className="map-toolbar-controls">
+                <div className="map-view-toggle" aria-label="Map viewpoint">
+                  <button className={viewMode === "perspective" ? "is-active" : ""} type="button" aria-pressed={viewMode === "perspective"} onClick={() => setViewMode("perspective")}>3D view</button>
+                  <button className={viewMode === "overhead" ? "is-active" : ""} type="button" aria-pressed={viewMode === "overhead"} onClick={() => setViewMode("overhead")}>Overhead</button>
+                </div>
+                <div className="map-layers" aria-label="Map layers">
+                  {(["body", "lighting", "music", "pyro"] as const).map((layer) => (
+                    <button className={layers[layer] ? "is-active" : ""} type="button" aria-pressed={layers[layer]} onClick={() => toggleLayer(layer)} key={layer}>{LAYER_LABELS[layer]}</button>
+                  ))}
+                </div>
               </div>
             </header>
 
-            <div className={`crowd-map ${activePyro && layers.pyro ? "is-pyro-active" : ""}`}>
-              <svg viewBox="0 0 1000 720" role="img" aria-label={`Top-down crowd response map. ${selectedZone.label} selected.`}>
-                <defs>
-                  <radialGradient id="stageWash"><stop stopColor="#9a7cff" stopOpacity={layers.music ? .28 : 0} /><stop offset="1" stopColor="#9a7cff" stopOpacity="0" /></radialGradient>
-                  <filter id="fanGlow"><feGaussianBlur stdDeviation="3" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
-                  <linearGradient id="fieldFade" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#171925" /><stop offset="1" stopColor="#0b0c12" /></linearGradient>
-                </defs>
-                <rect className="crowd-map__field" x="42" y="112" width="916" height="574" rx="28" />
-                <path className="crowd-map__walkway" d="M491 145V684M82 350H918M82 524H918" />
-                <ellipse className="crowd-map__wash" cx="500" cy="112" rx="440" ry="350" />
-                {layers.music ? <g className={playing ? "music-waves is-playing" : "music-waves"}>
-                  <ellipse cx="500" cy="112" rx="150" ry="76" />
-                  <ellipse cx="500" cy="112" rx="292" ry="148" />
-                  <ellipse cx="500" cy="112" rx="428" ry="224" />
-                </g> : null}
+            <div className="map-reading-guide" aria-label="How to read the map">
+              <span><i className="guide-person" /> Each figure = one person</span>
+              <span><i className="guide-height" /> Taller = more movement</span>
+              <span><i className="guide-light" /> Lasers = stage lighting</span>
+              <span><i className="guide-wave" /> Rings = {currentBpm} BPM beat</span>
+              <span><i className="guide-pyro" /> Flash = pyro</span>
+            </div>
 
-                <g className="map-stage">
-                  <path d="M230 26H770L825 112H175Z" />
-                  <rect x="270" y="44" width="460" height="48" rx="5" />
-                  <text x="500" y="74" textAnchor="middle">LANDS END · RÜFÜS DU SOL</text>
-                  <g className="stage-speakers"><rect x="190" y="53" width="34" height="72" /><rect x="776" y="53" width="34" height="72" /></g>
-                </g>
-
-                {layers.pyro ? <g className="pyro-rig" aria-hidden="true">
-                  {[255, 340, 425, 575, 660, 745].map((x, pyroIndex) => <g transform={`translate(${x} 29)`} key={x}>
-                    <path style={{ animationDelay: `${pyroIndex * 45}ms` }} d="M0 24C-11 6 -5 -12 0 -27C5 -12 11 6 0 24Z" />
-                    <circle cy="25" r="3" />
-                  </g>)}
-                </g> : null}
-
-                {ZONES.map((zone) => (
-                  <g className={`map-zone ${selectedZone.id === zone.id ? "is-selected" : ""}`} key={zone.id}>
-                    <rect x={zone.x} y={zone.y} width={zone.width} height={zone.height} rx="16" />
-                    <text x={zone.x + 12} y={zone.y + 20}>{zone.shortLabel} · {zone.count}</text>
-                  </g>
-                ))}
-
-                {layers.body ? <g className="map-fans" filter="url(#fanGlow)">
-                  {FANS.map((fan, fanIndex) => {
-                    const zone = ZONES.find(({ id }) => id === fan.zoneId)!;
-                    const localEnergy = clamp(point.energy + zone.bias + Math.sin(safeIndex / 5 + fanIndex) * .045);
-                    const selected = selectedZone.id === fan.zoneId;
-                    return <circle
-                      className={selected ? "is-selected" : undefined}
-                      cx={fan.x}
-                      cy={fan.y}
-                      r={1.7 + localEnergy * fan.response * 2.25}
-                      style={{ "--fan-alpha": .2 + localEnergy * .78, "--fan-delay": `${fan.delay}s` } as CSSProperties}
-                      key={fan.id}
-                    />;
-                  })}
-                </g> : null}
-
-                <g className="map-zone-targets">
-                  {ZONES.map((zone) => <rect role="button" aria-label={`Select ${zone.label}`} tabIndex={0} x={zone.x} y={zone.y} width={zone.width} height={zone.height} rx="16" onClick={() => setSelectedZoneId(zone.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedZoneId(zone.id); }} key={zone.id} />)}
-                </g>
-              </svg>
-              {activePyro && layers.pyro ? <div className="pyro-callout"><span>{activePyro.icon}</span><div><b>PYRO HIT</b><strong>{activePyro.label}</strong></div></div> : null}
-              <div className="map-legend"><span><i className="legend-low" /> LOW</span><span><i className="legend-high" /> HIGH MOVEMENT</span><b>CLICK A ZONE TO INSPECT</b></div>
+            <div className="crowd-map">
+              <CrowdScene3D
+                energy={point.energy}
+                fans={FANS}
+                layers={layers}
+                light={point.light}
+                phase={safeIndex}
+                playing={playing}
+                pyroActive={Boolean(activePyro)}
+                pyroLabel={activePyro?.label}
+                selectedZoneId={selectedZone.id}
+                songKey={currentSong._id}
+                tempoBpm={currentBpm}
+                viewMode={viewMode}
+                zones={ZONES}
+                onSelectZone={selectZone}
+              />
+              <div className="map-legend"><span><i className="legend-low" /> LOW ENERGY</span><span><i className="legend-high" /> HIGH ENERGY</span><b>CLICK ANY ZONE TO INSPECT</b></div>
             </div>
           </section>
 
@@ -231,7 +222,7 @@ export function CrowdMap() {
             <div className="zone-list" aria-label="Crowd zones">
               {ZONES.map((zone) => {
                 const energy = clamp(point.energy + zone.bias);
-                return <button className={selectedZone.id === zone.id ? "is-active" : ""} type="button" onClick={() => setSelectedZoneId(zone.id)} key={zone.id}>
+                return <button className={selectedZone.id === zone.id ? "is-active" : ""} type="button" onClick={() => selectZone(zone.id)} key={zone.id}>
                   <span>{zone.shortLabel}</span><strong>{zone.label}</strong><i><b style={{ width: `${energy * 100}%` }} /></i><em>{energy.toFixed(2)}</em>
                 </button>;
               })}
@@ -261,6 +252,6 @@ export function CrowdMap() {
           <article className={`map-insight map-insight--pyro ${activePyro ? "is-active" : ""}`}><Eyebrow>Pyrotechnics</Eyebrow><div><strong>{activePyro ? activePyro.icon : nextPyro?.icon ?? "·"}</strong><span>{activePyro ? "FIRING NOW" : "NEXT PRODUCTION HIT"}</span></div><p>{activePyro ? `${activePyro.label} during ${activePyro.songTitle}.` : `${nextPyro?.label ?? "No cue"} during ${nextPyro?.songTitle ?? "the set"}.`} Response delta {currentPyroLift >= 0 ? "+" : ""}{currentPyroLift.toFixed(2)}.</p></article>
         </section>
       </div>
-    </main>
+    </Container>
   );
 }

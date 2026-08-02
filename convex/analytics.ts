@@ -22,7 +22,7 @@ export const crowdTrace = query({
       seen.add(id);
       return true;
     });
-    const realSessions = show?.isLive ? sessions.filter(({ source }) => source !== "sim") : [];
+    const realSessions = sessions.filter(({ source }) => source !== "sim");
     const liveReadings = (await Promise.all(realSessions.map((session) =>
       ctx.db.query("readings").withIndex("by_session_time", (q) => q.eq("sessionId", session._id)).collect(),
     ))).flat();
@@ -120,8 +120,7 @@ export const liveWindow = query({
 export const songRanking = query({
   args: { showId: v.id("shows") },
   handler: async (ctx, { showId }) => {
-    const [show, stats, songs] = await Promise.all([
-      ctx.db.get(showId),
+    const [stats, songs] = await Promise.all([
       ctx.db.query("songStats").withIndex("by_show_score", (q) => q.eq("showId", showId)).order("desc").collect(),
       ctx.db.query("songs").withIndex("by_show", (q) => q.eq("showId", showId)).collect(),
     ]);
@@ -129,8 +128,6 @@ export const songRanking = query({
       const song = songs.find(({ _id }) => _id === stat.songId);
       return song ? [{ ...stat, song }] : [];
     });
-    if (!show?.isLive) return joined;
-
     const sessions = await ctx.db.query("sessions").withIndex("by_show", (q) => q.eq("showId", showId)).collect();
     const realSessions = sessions.filter(({ source }) => source !== "sim");
     const liveReadings = (await Promise.all(realSessions.map((session) =>

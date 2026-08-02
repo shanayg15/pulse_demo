@@ -4,13 +4,14 @@ import type { PulsePacket } from "@pulse/contract/packet";
 
 const GRAVITY_MS2 = 9.80665;
 const RING_CAPACITY = 60;
-const POST_BATCH_SIZE = 3;
+const POST_BATCH_SIZE = 1;
 
 export type PhoneSignals = Readonly<{
   energy: number;
   swing: number;
   jumps: number;
   sway: number;
+  light: number;
   totalJumps: number;
   uptimeMs: number;
 }>;
@@ -105,6 +106,7 @@ export async function startPhoneCapture(options: {
   sessionKey: string;
   onPacket: (packet: PulsePacket, signals: PhoneSignals) => void;
   onWakeState: (awake: boolean) => void;
+  onCameraState?: (active: boolean) => void;
 }) {
   let samples: MotionSample[] = [];
   let deriveState: DeriveState | undefined;
@@ -114,6 +116,45 @@ export async function startPhoneCapture(options: {
   let wakeLock: WakeLockSentinelLike | undefined;
   const startedAt = performance.now();
   const gravity = { x: 0, y: 0, z: 1 };
+
+  if (!window.isSecureContext) throw new Error("Phone capture needs HTTPS so the browser can use motion and camera sensors.");
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot access the phone camera.");
+  const camera = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: "environment" }, width: { ideal: 320 }, height: { ideal: 240 } },
+    audio: false,
+  });
+  const video = document.createElement("video");
+  video.srcObject = camera;
+  video.muted = true;
+  video.playsInline = true;
+  await video.play();
+  const lightCanvas = document.createElement("canvas");
+  lightCanvas.width = 32;
+  lightCanvas.height = 24;
+  const lightContext = lightCanvas.getContext("2d", { willReadFrequently: true });
+  if (!lightContext) {
+    camera.getTracks().forEach((track) => track.stop());
+    throw new Error("The phone camera could not be used as a light meter.");
+  }
+  options.onCameraState?.(true);
+
+  const readLight = () => {
+    try {
+      lightContext.drawImage(video, 0, 0, lightCanvas.width, lightCanvas.height);
+      const pixels = lightContext.getImageData(0, 0, lightCanvas.width, lightCanvas.height).data;
+      let total = 0;
+      let peak = 0;
+      for (let index = 0; index < pixels.length; index += 4) {
+        const luminance = .2126 * pixels[index]! + .7152 * pixels[index + 1]! + .0722 * pixels[index + 2]!;
+        total += luminance;
+        peak = Math.max(peak, luminance);
+      }
+      const average = total / (pixels.length / 4);
+      return Math.max(0, Math.min(1, (average * .72 + peak * .28) / 255));
+    } catch {
+      return 0;
+    }
+  };
 
   const requestWakeLock = async () => {
     try {
@@ -162,6 +203,7 @@ export async function startPhoneCapture(options: {
     deriveState = derived.state;
     totalJumps += derived.jumps;
     const uptimeMs = Math.max(0, Math.round(performance.now() - startedAt));
+    const light = readLight();
     const packet: PulsePacket = {
       v: CONTRACT_VERSION,
       device_id: options.deviceId,
@@ -173,11 +215,11 @@ export async function startPhoneCapture(options: {
       swing: Math.min(2_000, derived.swing),
       jumps: Math.min(20, derived.jumps),
       sway: derived.sway,
-      light: 0,
+      light,
       batt: null,
     };
     seq += 1;
-    options.onPacket(packet, { ...derived, totalJumps, uptimeMs });
+    options.onPacket(packet, { ...derived, light, totalJumps, uptimeMs });
   }, 1_000);
 
   return {
@@ -186,6 +228,9 @@ export async function startPhoneCapture(options: {
       window.clearInterval(windowTimer);
       window.removeEventListener("devicemotion", motion);
       document.removeEventListener("visibilitychange", visibility);
+      camera.getTracks().forEach((track) => track.stop());
+      video.srcObject = null;
+      options.onCameraState?.(false);
       await wakeLock?.release().catch(() => undefined);
       options.onWakeState(false);
     },

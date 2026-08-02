@@ -1,12 +1,10 @@
 import { ProductNav } from "../components/ProductNav";
+import { PitchdeckEntry } from "../components/PitchdeckEntry";
 
 const routes = [
-  { number: "01", eyebrow: "Fan", title: "Your Pulse", body: "Replay the exact moments your body answered the set.", href: "/fan/OSL-HERO-01", accent: "pulse" },
-  { number: "02", eyebrow: "Artist", title: "Set Intelligence", body: "See what moved the crowd—and what the production should change.", href: "/artist/phoenix-lands-stage-2026", accent: "beam" },
-  { number: "03", eyebrow: "Spatial", title: "Crowd Map", body: "Watch 250 bodies move through music, light, and pyrotechnics.", href: "/map", accent: "signal" },
-  { number: "04", eyebrow: "Stage", title: "Live Signal", body: "Project the selected band’s movement as it happens.", href: "/live", accent: "pulse" },
-  { number: "05", eyebrow: "Phone", title: "Join the Crowd", body: "Turn a phone into a live motion sensor in one tap.", href: "/join", accent: "sage" },
-  { number: "06", eyebrow: "Operator", title: "Demo Control", body: "Run capture, alignment, simulation, and recovery from one console.", href: "/control", accent: "quiet" },
+  { number: "01", eyebrow: "Fan", title: "Recap", body: "Replay the exact moments your body answered the set.", href: "/fan/OSL-HERO-01", accent: "pulse" },
+  { number: "02", eyebrow: "Artist", title: "Analytics", body: "Map the crowd first, then see the songs and cues that moved it.", href: "/artist/phoenix-lands-stage-2026", accent: "beam" },
+  { number: "03", eyebrow: "Capture", title: "Live", body: "Record with a phone or switch on the ESP32 band from one place.", href: "/live", accent: "signal" },
 ] as const;
 
 export function Home() {
@@ -15,7 +13,7 @@ export function Home() {
       <header className="topbar home-topbar">
         <a className="wordmark wordmark--pulse" href="/">PULSE<span aria-hidden="true" /></a>
         <ProductNav />
-        <div className="event-chip"><i /> OUTSIDE LANDS · 2026</div>
+        <PitchdeckEntry hint />
       </header>
 
       <section className="home-hero shell">
@@ -25,7 +23,7 @@ export function Home() {
           <p>Pulse turns movement and stage light into a personal concert recap for every fan—and a production read for the artist.</p>
           <div className="home-hero__actions">
             <a className="button button--primary" href="/fan/OSL-HERO-01">Open fan recap <span aria-hidden="true">↗</span></a>
-            <a className="button button--quiet" href="/artist/phoenix-lands-stage-2026">View artist intelligence</a>
+            <a className="button button--quiet" href="/artist/phoenix-lands-stage-2026">View analytics</a>
           </div>
           <div className="home-proof" aria-label="Product status">
             <span><b>250</b> crowd sessions</span>
@@ -54,7 +52,7 @@ export function Home() {
       </section>
 
       <section className="home-routes shell" aria-labelledby="explore-pulse">
-        <div className="home-section-heading"><span>EXPLORE PULSE</span><h2 id="explore-pulse">One signal.<br />Two sides of the stage.</h2></div>
+        <div className="home-section-heading"><span>EXPLORE PULSE</span><h2 id="explore-pulse">One dataset.<br />Three connected views.</h2></div>
         <div className="route-grid">
           {routes.map((route) => (
             <a className={`route-card route-card--${route.accent}`} href={route.href} key={route.href}>
