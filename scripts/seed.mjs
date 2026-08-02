@@ -8,6 +8,18 @@ const convexUrl = process.env.VITE_CONVEX_URL;
 if (!convexUrl) throw new Error("VITE_CONVEX_URL is required in .env.local");
 
 const client = new ConvexHttpClient(convexUrl);
+// Local (self-hosted) deployments throttle writes at 4 MiB/s; retry instead of dying mid-seed.
+const rawMutation = client.mutation.bind(client);
+client.mutation = async (fn, args) => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await rawMutation(fn, args);
+    } catch (error) {
+      if (attempt >= 10 || !String(error?.message ?? error).includes("TooManyWrites")) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+    }
+  }
+};
 const setlist = JSON.parse(readFileSync("data/setlist.json", "utf8"));
 const startedAt = Date.parse("2026-08-09T20:30:00-07:00");
 const started = performance.now();
