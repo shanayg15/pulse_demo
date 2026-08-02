@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CompactTransport } from "./components/DemoTransport";
 import { Artist } from "./routes/Artist";
 import { Control } from "./routes/Control";
+import { CrowdMap } from "./routes/CrowdMap";
 import { Fan } from "./routes/Fan";
 import { Home } from "./routes/Home";
 import { Join } from "./routes/Join";
@@ -28,6 +29,8 @@ export function App() {
       ? <Artist showSlug={decodeURIComponent(segments[1])} />
       : segments[0] === "join"
         ? <Join />
+        : segments[0] === "map"
+          ? <CrowdMap />
         : segments[0] === "live"
           ? <Live />
           : <Home />;

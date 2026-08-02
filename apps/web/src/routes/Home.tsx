@@ -3,9 +3,10 @@ import { ProductNav } from "../components/ProductNav";
 const routes = [
   { number: "01", eyebrow: "Fan", title: "Your Pulse", body: "Replay the exact moments your body answered the set.", href: "/fan/OSL-HERO-01", accent: "pulse" },
   { number: "02", eyebrow: "Artist", title: "Set Intelligence", body: "See what moved the crowd—and what the production should change.", href: "/artist/phoenix-lands-stage-2026", accent: "beam" },
-  { number: "03", eyebrow: "Stage", title: "Live Signal", body: "Project the selected band’s movement as it happens.", href: "/live", accent: "signal" },
-  { number: "04", eyebrow: "Phone", title: "Join the Crowd", body: "Turn a phone into a live motion sensor in one tap.", href: "/join", accent: "sage" },
-  { number: "05", eyebrow: "Operator", title: "Demo Control", body: "Run capture, alignment, simulation, and recovery from one console.", href: "/control", accent: "quiet" },
+  { number: "03", eyebrow: "Spatial", title: "Crowd Map", body: "Watch 250 bodies move through music, light, and pyrotechnics.", href: "/map", accent: "signal" },
+  { number: "04", eyebrow: "Stage", title: "Live Signal", body: "Project the selected band’s movement as it happens.", href: "/live", accent: "pulse" },
+  { number: "05", eyebrow: "Phone", title: "Join the Crowd", body: "Turn a phone into a live motion sensor in one tap.", href: "/join", accent: "sage" },
+  { number: "06", eyebrow: "Operator", title: "Demo Control", body: "Run capture, alignment, simulation, and recovery from one console.", href: "/control", accent: "quiet" },
 ] as const;
 
 export function Home() {
