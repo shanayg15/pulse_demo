@@ -32,6 +32,22 @@ const FANS: readonly CrowdFan[] = ZONES.flatMap((zone, zoneIndex) => Array.from(
 }))).sort((a, b) => a.y - b.y);
 
 const LAYER_LABELS: Readonly<Record<MapLayer, string>> = { body: "People", lighting: "Lights", music: "Music", pyro: "Pyro" };
+const REFERENCE_BPM_BY_TITLE: Readonly<Record<string, number>> = {
+  "Inhale / Brighter": 120,
+  "Next to Me": 118,
+  Lately: 120,
+  "On My Knees": 120,
+  Pressure: 120,
+  "No Place": 120,
+  "Treat You Better": 122,
+  Underwater: 120,
+  "Music Is Better / Be With You": 120,
+  Alive: 122,
+  "New Sky / Take Me": 120,
+  "Sundream / Make It Happen": 120,
+  "You Were Right": 122,
+  Innerbloom: 122,
+};
 
 const PYRO_BY_LIGHTING = {
   build: { label: "Cold spark rise", icon: "✦", position: .82 },
@@ -99,6 +115,7 @@ export function CrowdMap() {
   const safeIndex = Math.min(index, trace.length - 1);
   const point = trace[safeIndex]!;
   const currentSong = sortedSongs.find((song) => point.t >= song.startAt && point.t < song.endAt) ?? sortedSongs.at(-1)!;
+  const currentBpm = REFERENCE_BPM_BY_TITLE[currentSong.title] ?? 120;
   const songRank = (ranking ?? []).findIndex(({ song }) => song._id === currentSong._id) + 1;
   const songStats = (ranking ?? []).find(({ song }) => song._id === currentSong._id);
   const selectedZone = ZONES.find(({ id }) => id === selectedZoneId) ?? ZONES[1]!;
@@ -158,7 +175,7 @@ export function CrowdMap() {
               <span><i className="guide-person" /> Each figure = one person</span>
               <span><i className="guide-height" /> Taller = more movement</span>
               <span><i className="guide-light" /> Lasers = live lighting</span>
-              <span><i className="guide-wave" /> Rings = music</span>
+              <span><i className="guide-wave" /> Rings = {currentBpm} BPM beat</span>
               <span><i className="guide-pyro" /> Flash = pyro</span>
             </div>
 
@@ -173,6 +190,8 @@ export function CrowdMap() {
                 pyroActive={Boolean(activePyro)}
                 pyroLabel={activePyro?.label}
                 selectedZoneId={selectedZone.id}
+                songKey={currentSong._id}
+                tempoBpm={currentBpm}
                 viewMode={viewMode}
                 zones={ZONES}
                 onSelectZone={selectZone}

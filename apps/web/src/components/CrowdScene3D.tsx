@@ -36,6 +36,8 @@ type CrowdScene3DProps = {
   pyroActive: boolean;
   pyroLabel?: string;
   selectedZoneId: string;
+  songKey: string;
+  tempoBpm: number;
   viewMode: ViewMode;
   zones: readonly CrowdZone[];
   onSelectZone: (zoneId: string) => void;
@@ -128,6 +130,7 @@ function drawScene(
   props: DrawableSceneProps,
   interpolatedEnergy: number,
   interpolatedPhase: number,
+  beatPhase: number,
 ) {
   const bounds = canvas.getBoundingClientRect();
   const width = Math.max(1, bounds.width);
@@ -230,9 +233,9 @@ function drawScene(
 
   if (props.layers.music) {
     context.save();
-    context.lineWidth = 1.5;
     for (let waveIndex = 0; waveIndex < 4; waveIndex += 1) {
-      const travel = ((interpolatedPhase * .08 + waveIndex * .24) % 1);
+      const waveAge = ((beatPhase - waveIndex) % 4 + 4) % 4;
+      const travel = waveAge / 4;
       const waveY = 145 + travel * 480;
       const left = project(130, waveY, width, height, props.viewMode);
       const center = project(500, waveY + 22, width, height, props.viewMode);
@@ -240,7 +243,8 @@ function drawScene(
       context.beginPath();
       context.moveTo(left.x, left.y);
       context.quadraticCurveTo(center.x, center.y, right.x, right.y);
-      context.strokeStyle = `rgba(154,124,255,${.2 * (1 - travel) + .045})`;
+      context.strokeStyle = `rgba(154,124,255,${.28 * (1 - travel) + .055})`;
+      context.lineWidth = 1 + (1 - travel) * 1.25;
       context.stroke();
     }
     context.restore();
@@ -442,6 +446,7 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
   const [zoom, setZoom] = useState(1);
   const renderedEnergyRef = useRef(props.energy);
   const renderedPhaseRef = useRef(props.phase);
+  const beatStateRef = useRef({ songKey: props.songKey, phase: 0, lastAt: 0 });
   const drawableProps: DrawableSceneProps = {
     energy: props.energy,
     fans: props.fans,
@@ -451,6 +456,8 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
     playing: props.playing,
     pyroActive: props.pyroActive,
     selectedZoneId: props.selectedZoneId,
+    songKey: props.songKey,
+    tempoBpm: props.tempoBpm,
     viewMode: props.viewMode,
     zones: props.zones,
     zoom,
@@ -461,7 +468,7 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const resizeObserver = new ResizeObserver(() => drawScene(canvas, drawablePropsRef.current, renderedEnergyRef.current, renderedPhaseRef.current));
+    const resizeObserver = new ResizeObserver(() => drawScene(canvas, drawablePropsRef.current, renderedEnergyRef.current, renderedPhaseRef.current, beatStateRef.current.phase));
     resizeObserver.observe(canvas);
     return () => resizeObserver.disconnect();
   }, []);
@@ -477,6 +484,16 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
     const duration = props.playing ? ENERGY_TRANSITION_MS : 0;
     let lastRenderedAt = 0;
     const render = (now: number) => {
+      const beatState = beatStateRef.current;
+      if (beatState.songKey !== props.songKey) {
+        beatState.songKey = props.songKey;
+        beatState.phase = 0;
+        beatState.lastAt = now;
+      } else {
+        const elapsedMs = beatState.lastAt === 0 || !props.playing ? 0 : Math.max(0, now - beatState.lastAt);
+        beatState.phase += elapsedMs * props.tempoBpm / 60_000;
+        beatState.lastAt = now;
+      }
       const progress = duration === 0 ? 1 : Math.min(1, (now - startedAt) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
       const currentEnergy = startEnergy + (props.energy - startEnergy) * eased;
@@ -484,7 +501,7 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
       renderedEnergyRef.current = currentEnergy;
       renderedPhaseRef.current = currentPhase;
       if (progress === 1 || now - lastRenderedAt >= FRAME_INTERVAL) {
-        drawScene(canvas, drawablePropsRef.current, currentEnergy, currentPhase);
+        drawScene(canvas, drawablePropsRef.current, currentEnergy, currentPhase, beatState.phase);
         lastRenderedAt = now;
       }
       if (progress < 1) animationFrame = window.requestAnimationFrame(render);
@@ -492,7 +509,7 @@ export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps)
     animationFrame = window.requestAnimationFrame(render);
 
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [props.energy, props.fans, props.layers, props.light, props.phase, props.playing, props.pyroActive, props.selectedZoneId, props.viewMode, props.zones, zoom]);
+  }, [props.energy, props.fans, props.layers, props.light, props.phase, props.playing, props.pyroActive, props.selectedZoneId, props.songKey, props.tempoBpm, props.viewMode, props.zones, zoom]);
 
   const handleSceneClick = (event: MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
