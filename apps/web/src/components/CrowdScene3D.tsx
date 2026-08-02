@@ -1,0 +1,360 @@
+import { memo, useEffect, useRef, type MouseEvent } from "react";
+
+export type MapLayer = "body" | "music" | "pyro";
+export type ViewMode = "perspective" | "overhead";
+
+export type CrowdZone = Readonly<{
+  id: string;
+  label: string;
+  shortLabel: string;
+  count: number;
+  bias: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}>;
+
+export type CrowdFan = Readonly<{
+  id: string;
+  zoneId: string;
+  zoneBias: number;
+  x: number;
+  y: number;
+  response: number;
+}>;
+
+type Point = { x: number; y: number; scale: number };
+
+type CrowdScene3DProps = {
+  energy: number;
+  fans: readonly CrowdFan[];
+  layers: Readonly<Record<MapLayer, boolean>>;
+  light: number;
+  phase: number;
+  playing: boolean;
+  pyroActive: boolean;
+  pyroLabel?: string;
+  selectedZoneId: string;
+  viewMode: ViewMode;
+  zones: readonly CrowdZone[];
+  onSelectZone: (zoneId: string) => void;
+};
+
+type DrawableSceneProps = Omit<CrowdScene3DProps, "onSelectZone" | "pyroLabel">;
+
+const VIEW_WIDTH = 1_000;
+const VIEW_HEIGHT = 720;
+
+function clamp(value: number) {
+  return Math.max(0, Math.min(1, value));
+}
+
+function project(x: number, y: number, width: number, height: number, viewMode: ViewMode): Point {
+  if (viewMode === "overhead") {
+    const scale = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
+    return { x: x / VIEW_WIDTH * width, y: y / VIEW_HEIGHT * height, scale };
+  }
+
+  const depth = clamp((y - 110) / 570);
+  const halfWidth = width * (.31 + depth * .18);
+  return {
+    x: width / 2 + (x - 500) / 500 * halfWidth,
+    y: height * .18 + depth * height * .74,
+    scale: .48 + depth * .76,
+  };
+}
+
+function polygonPath(context: CanvasRenderingContext2D, points: readonly Point[]) {
+  const first = points[0];
+  if (!first) return;
+  context.beginPath();
+  context.moveTo(first.x, first.y);
+  for (let index = 1; index < points.length; index += 1) {
+    const point = points[index]!;
+    context.lineTo(point.x, point.y);
+  }
+  context.closePath();
+}
+
+function zonePoints(zone: CrowdZone, width: number, height: number, viewMode: ViewMode) {
+  return [
+    project(zone.x, zone.y, width, height, viewMode),
+    project(zone.x + zone.width, zone.y, width, height, viewMode),
+    project(zone.x + zone.width, zone.y + zone.height, width, height, viewMode),
+    project(zone.x, zone.y + zone.height, width, height, viewMode),
+  ] as const;
+}
+
+function pointInPolygon(x: number, y: number, points: readonly Point[]) {
+  let inside = false;
+  for (let index = 0, previous = points.length - 1; index < points.length; previous = index, index += 1) {
+    const currentPoint = points[index]!;
+    const previousPoint = points[previous]!;
+    const intersects = currentPoint.y > y !== previousPoint.y > y
+      && x < (previousPoint.x - currentPoint.x) * (y - currentPoint.y) / (previousPoint.y - currentPoint.y || 1) + currentPoint.x;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+function drawLine(context: CanvasRenderingContext2D, start: Point, end: Point) {
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(end.x, end.y);
+  context.stroke();
+}
+
+function drawScene(
+  canvas: HTMLCanvasElement,
+  props: DrawableSceneProps,
+  interpolatedEnergy: number,
+) {
+  const bounds = canvas.getBoundingClientRect();
+  const width = Math.max(1, bounds.width);
+  const height = Math.max(1, bounds.height);
+  const density = Math.min(window.devicePixelRatio || 1, 1.5);
+  const pixelWidth = Math.round(width * density);
+  const pixelHeight = Math.round(height * density);
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) return;
+  context.setTransform(density, 0, 0, density, 0, 0);
+  context.clearRect(0, 0, width, height);
+
+  const background = context.createLinearGradient(0, 0, 0, height);
+  background.addColorStop(0, "#111321");
+  background.addColorStop(.55, "#0c0d15");
+  background.addColorStop(1, "#07080d");
+  context.fillStyle = background;
+  context.fillRect(0, 0, width, height);
+
+  const floor = props.viewMode === "perspective"
+    ? [
+      { x: width * .19, y: height * .17, scale: 1 },
+      { x: width * .81, y: height * .17, scale: 1 },
+      { x: width * .995, y: height * .95, scale: 1 },
+      { x: width * .005, y: height * .95, scale: 1 },
+    ]
+    : [
+      project(42, 112, width, height, props.viewMode),
+      project(958, 112, width, height, props.viewMode),
+      project(958, 686, width, height, props.viewMode),
+      project(42, 686, width, height, props.viewMode),
+    ];
+  polygonPath(context, floor);
+  const fieldGradient = context.createLinearGradient(0, floor[0]!.y, 0, floor[2]!.y);
+  fieldGradient.addColorStop(0, `rgba(49,45,76,${.36 + props.light * .16})`);
+  fieldGradient.addColorStop(1, "rgba(14,15,23,.96)");
+  context.fillStyle = fieldGradient;
+  context.fill();
+  context.strokeStyle = "rgba(255,255,255,.12)";
+  context.lineWidth = 1;
+  context.stroke();
+
+  context.save();
+  context.strokeStyle = "rgba(255,255,255,.055)";
+  context.lineWidth = props.viewMode === "perspective" ? 7 : 5;
+  drawLine(context, project(500, 120, width, height, props.viewMode), project(500, 680, width, height, props.viewMode));
+  for (const y of [350, 524]) {
+    drawLine(context, project(82, y, width, height, props.viewMode), project(918, y, width, height, props.viewMode));
+  }
+  context.restore();
+
+  if (props.layers.music) {
+    context.save();
+    context.lineWidth = 1.5;
+    for (let waveIndex = 0; waveIndex < 4; waveIndex += 1) {
+      const travel = ((props.phase * .08 + waveIndex * .24) % 1);
+      const waveY = 145 + travel * 480;
+      const left = project(130, waveY, width, height, props.viewMode);
+      const center = project(500, waveY + 22, width, height, props.viewMode);
+      const right = project(870, waveY, width, height, props.viewMode);
+      context.beginPath();
+      context.moveTo(left.x, left.y);
+      context.quadraticCurveTo(center.x, center.y, right.x, right.y);
+      context.strokeStyle = `rgba(154,124,255,${.2 * (1 - travel) + .045})`;
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  for (const zone of props.zones) {
+    const points = zonePoints(zone, width, height, props.viewMode);
+    const selected = zone.id === props.selectedZoneId;
+    polygonPath(context, points);
+    context.fillStyle = selected ? "rgba(255,79,135,.10)" : "rgba(255,255,255,.008)";
+    context.fill();
+    context.setLineDash(selected ? [] : [4, 6]);
+    context.strokeStyle = selected ? "rgba(255,79,135,.8)" : "rgba(255,255,255,.11)";
+    context.lineWidth = selected ? 1.5 : 1;
+    context.stroke();
+    context.setLineDash([]);
+
+    const label = project(zone.x + zone.width / 2, zone.y + 16, width, height, props.viewMode);
+    context.fillStyle = selected ? "#ff4f87" : "rgba(207,204,214,.58)";
+    context.font = `${Math.max(8, 9 * label.scale)}px JetBrains Mono, monospace`;
+    context.textAlign = "center";
+    context.fillText(`${zone.shortLabel} · ${zone.count}`, label.x, label.y);
+  }
+
+  if (props.layers.body) {
+    for (let fanIndex = 0; fanIndex < props.fans.length; fanIndex += 1) {
+      const fan = props.fans[fanIndex]!;
+      const position = project(fan.x, fan.y, width, height, props.viewMode);
+      const localEnergy = clamp(interpolatedEnergy + fan.zoneBias + Math.sin(props.phase / 5 + fanIndex) * .045);
+      const selected = fan.zoneId === props.selectedZoneId;
+      const opacity = .28 + localEnergy * .7;
+
+      if (props.viewMode === "overhead") {
+        context.beginPath();
+        context.arc(position.x, position.y, (1.7 + localEnergy * 2.5) * position.scale, 0, Math.PI * 2);
+        context.fillStyle = selected ? `rgba(255,246,241,${opacity})` : `rgba(255,79,135,${opacity})`;
+        context.fill();
+        continue;
+      }
+
+      const bodyHeight = (4 + localEnergy * 13 * fan.response) * position.scale;
+      const headRadius = (1.45 + localEnergy * .75) * position.scale;
+      context.beginPath();
+      context.ellipse(position.x, position.y + 1.5, 3.1 * position.scale, 1.15 * position.scale, 0, 0, Math.PI * 2);
+      context.fillStyle = "rgba(0,0,0,.42)";
+      context.fill();
+      context.beginPath();
+      context.moveTo(position.x, position.y);
+      context.lineTo(position.x, position.y - bodyHeight);
+      context.strokeStyle = selected ? `rgba(255,246,241,${opacity})` : `rgba(255,79,135,${opacity})`;
+      context.lineWidth = Math.max(1, 1.25 * position.scale);
+      context.stroke();
+      context.beginPath();
+      context.arc(position.x, position.y - bodyHeight - headRadius, headRadius, 0, Math.PI * 2);
+      context.fillStyle = selected ? `rgba(255,246,241,${opacity})` : `rgba(255,79,135,${opacity})`;
+      context.fill();
+    }
+  }
+
+  const stageTop = props.viewMode === "perspective"
+    ? [
+      { x: width * .32, y: height * .055, scale: 1 },
+      { x: width * .68, y: height * .055, scale: 1 },
+      { x: width * .76, y: height * .17, scale: 1 },
+      { x: width * .24, y: height * .17, scale: 1 },
+    ]
+    : [
+      project(230, 28, width, height, props.viewMode),
+      project(770, 28, width, height, props.viewMode),
+      project(825, 112, width, height, props.viewMode),
+      project(175, 112, width, height, props.viewMode),
+    ];
+  polygonPath(context, stageTop);
+  context.fillStyle = "#181a28";
+  context.fill();
+  context.strokeStyle = "rgba(154,124,255,.58)";
+  context.stroke();
+  if (props.viewMode === "perspective") {
+    polygonPath(context, [stageTop[3]!, stageTop[2]!, { x: stageTop[2]!.x, y: stageTop[2]!.y + height * .035, scale: 1 }, { x: stageTop[3]!.x, y: stageTop[3]!.y + height * .035, scale: 1 }]);
+    context.fillStyle = "#080910";
+    context.fill();
+  }
+
+  if (props.layers.pyro) {
+    for (let pyroIndex = 0; pyroIndex < 6; pyroIndex += 1) {
+      const x = width * (.34 + pyroIndex * .064);
+      const baseY = props.viewMode === "perspective" ? height * .095 : height * .075;
+      context.beginPath();
+      context.arc(x, baseY, 2.2, 0, Math.PI * 2);
+      context.fillStyle = "rgba(255,202,105,.7)";
+      context.fill();
+      if (props.pyroActive) {
+        context.save();
+        context.shadowColor = "rgba(255,202,105,.8)";
+        context.shadowBlur = 14;
+        context.beginPath();
+        context.moveTo(x - 5, baseY);
+        context.quadraticCurveTo(x - 2, baseY - 17 - props.light * 14, x, baseY - 26 - props.light * 18);
+        context.quadraticCurveTo(x + 4, baseY - 13, x + 5, baseY);
+        context.closePath();
+        context.fillStyle = "#ffca69";
+        context.fill();
+        context.restore();
+      }
+    }
+  }
+}
+
+export const CrowdScene3D = memo(function CrowdScene3D(props: CrowdScene3DProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const renderedEnergyRef = useRef(props.energy);
+  const drawableProps: DrawableSceneProps = {
+    energy: props.energy,
+    fans: props.fans,
+    layers: props.layers,
+    light: props.light,
+    phase: props.phase,
+    playing: props.playing,
+    pyroActive: props.pyroActive,
+    selectedZoneId: props.selectedZoneId,
+    viewMode: props.viewMode,
+    zones: props.zones,
+  };
+  const drawablePropsRef = useRef(drawableProps);
+  drawablePropsRef.current = drawableProps;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const resizeObserver = new ResizeObserver(() => drawScene(canvas, drawablePropsRef.current, renderedEnergyRef.current));
+    resizeObserver.observe(canvas);
+    return () => resizeObserver.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let animationFrame = 0;
+    const startEnergy = renderedEnergyRef.current;
+    const startedAt = performance.now();
+    const duration = props.playing ? 280 : 0;
+    const render = (now: number) => {
+      const progress = duration === 0 ? 1 : Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const currentEnergy = startEnergy + (props.energy - startEnergy) * eased;
+      renderedEnergyRef.current = currentEnergy;
+      drawScene(canvas, drawablePropsRef.current, currentEnergy);
+      if (progress < 1) animationFrame = window.requestAnimationFrame(render);
+    };
+    animationFrame = window.requestAnimationFrame(render);
+
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [props.energy, props.fans, props.layers, props.light, props.phase, props.playing, props.pyroActive, props.selectedZoneId, props.viewMode, props.zones]);
+
+  const handleSceneClick = (event: MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const bounds = canvas.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const zone = props.zones.find((candidate) => pointInPolygon(x, y, zonePoints(candidate, bounds.width, bounds.height, props.viewMode)));
+    if (zone) props.onSelectZone(zone.id);
+  };
+
+  return (
+    <div className={`crowd-scene crowd-scene--${props.viewMode} ${props.pyroActive && props.layers.pyro ? "is-pyro-active" : ""}`}>
+      <canvas
+        ref={canvasRef}
+        className="crowd-scene__canvas"
+        role="img"
+        aria-label={`3D crowd view with 250 people. ${props.zones.find(({ id }) => id === props.selectedZoneId)?.label ?? "Crowd"} selected.`}
+        onClick={handleSceneClick}
+      />
+      <div className="crowd-scene__stage-label" aria-hidden="true"><span>LANDS END</span><b>STAGE</b></div>
+      {props.pyroActive && props.layers.pyro ? <div className="pyro-callout"><span>▲</span><div><b>PYRO FIRING</b><strong>{props.pyroLabel}</strong></div></div> : null}
+      <span className="sr-only">250 crowd members rendered across six selectable field zones.</span>
+    </div>
+  );
+});
