@@ -4,6 +4,7 @@ import { api } from "../../../../convex/_generated/api";
 import { ArtistSongTable, type ArtistSongRow } from "../components/ArtistSongTable";
 import { CueList, type Cue } from "../components/CueList";
 import { FindingList } from "../components/FindingList";
+import { ProductNav } from "../components/ProductNav";
 import { Trace } from "../components/Trace";
 import { Eyebrow, Panel, Skeleton } from "../components/ui";
 import { parseSetAnalysis } from "../lib/ai";
@@ -117,10 +118,10 @@ export function Artist({ showSlug }: { showSlug: string }) {
   return (
     <main className="page artist-page">
       <header className="topbar artist-topbar">
-        <a className="wordmark" href="/">PULSE · SET INTELLIGENCE</a>
-        <div className="topbar__context">{show.artist} · {show.stage} · {showDate}</div>
+        <a className="wordmark wordmark--pulse" href="/">PULSE<span aria-hidden="true" /></a>
+        <ProductNav />
         <div className="artist-header-meta">
-          <strong>● {totalCount.toLocaleString()} FANS</strong>
+          <strong>● {totalCount.toLocaleString()} FANS · {showDate}</strong>
           <span className="sample-chip">SAMPLE DATA · real setlist · {liveCount.toLocaleString()} real · {simulatedCount.toLocaleString()} simulated</span>
           {debug ? <button className="artist-debug-button" type="button" disabled={regenerating} onClick={async () => { setRegenerating(true); try { await regenerateAnalysis({ showSlug }); } finally { setRegenerating(false); } }}>{regenerating ? "GENERATING…" : "REGENERATE ANALYSIS"}</button> : null}
         </div>
