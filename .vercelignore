@@ -1,0 +1,8 @@
+.convex/
+.env
+.env.local
+.git/
+node_modules/
+apps/web/dist/
+coverage/
+*.tsbuildinfo

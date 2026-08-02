@@ -6,10 +6,10 @@ Pulse turns live motion and stage-light readings into fan recaps and artist set 
 2. Install dependencies with `npm install`.
 3. Start Convex and the web app with `npm run dev`.
 4. Seed the reference show with `npm run seed`.
-5. Open the URL shown by Vite.
+5. Open the URL shown by Vite; `/control` drives the demo.
 
-Use `npm run sim:live` for a one-device hardware fallback.
-Run `npm run smoke` after each checkpoint.
-The ingest endpoint is `<deployment>.convex.site/ingest`.
-The web client uses `<deployment>.convex.cloud`.
-See `docs/FIRMWARE_HANDOFF.md` for the frozen band contract.
+Run `npm run smoke` after every change and `npm run sim:live` without hardware.
+Run `npm run bridge` for the USB serial fallback.
+Run `npm run setlist:import` for the local/JamBase setlist path.
+Production: `https://pulse-osl.vercel.app`; the printable QR is `/join-qr.svg`.
+The frozen hardware contract, demo script, and event checklist are in `docs/`.

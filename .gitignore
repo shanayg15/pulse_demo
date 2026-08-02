@@ -7,3 +7,4 @@ convex/_generated/
 .DS_Store
 coverage/
 *.tsbuildinfo
+.vercel

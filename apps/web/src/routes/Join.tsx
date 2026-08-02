@@ -26,6 +26,13 @@ export function Join() {
   const [wakeLock, setWakeLock] = useState(false);
   const captureRef = useRef<CaptureController | undefined>(undefined);
   const uploaderRef = useRef<PhoneUploadQueue | undefined>(undefined);
+  const connectionLabel = connection === "flowing"
+    ? "Recording"
+    : connection === "retrying"
+      ? "Reconnecting"
+      : connection === "misconfigured"
+        ? "Not configured"
+        : "Connecting";
 
   useEffect(() => () => {
     void captureRef.current?.stop();
@@ -104,7 +111,8 @@ export function Join() {
       <main className="join-start">
         <span className="wordmark">PULSE</span>
         <button type="button" disabled={phase === "requesting"} onClick={() => void startNight()}>
-          <span>{phase === "requesting" ? "OPENING SENSORS" : "START YOUR NIGHT"}</span>
+          <span>{phase === "requesting" ? "Opening sensors" : "Start your night"}</span>
+          <p>Pulse reads how you move. Put your phone in your pocket and go.</p>
           <small>ONE TAP · YOUR PHONE BECOMES THE BAND</small>
         </button>
       </main>
@@ -117,11 +125,11 @@ export function Join() {
         <span className="wordmark">PULSE</span>
         <div>
           <span className="join-kicker">MOTION ACCESS OFF</span>
-          <h1>WE CAN’T READ YOUR NIGHT.</h1>
-          <p>{permissionMessage}</p>
-          <p>You can allow Motion &amp; Orientation Access in your browser settings, or watch a complete demo session now.</p>
-          <a className="button" href="/fan/OSL-HERO-01">WATCH THE DEMO SESSION</a>
-          <button className="button button--quiet" type="button" onClick={() => setPhase("start")}>TRY AGAIN</button>
+          <h1>Motion access is off</h1>
+          <p>Pulse needs motion access to read how you move. Turn it on in Settings → Safari → Motion &amp; Orientation Access, or look at a session someone else recorded.</p>
+          {permissionMessage ? <p>{permissionMessage}</p> : null}
+          <a className="button" href="/fan/OSL-HERO-01">See a recorded night</a>
+          <button className="button button--quiet" type="button" onClick={() => setPhase("start")}>Try again</button>
         </div>
       </main>
     );
@@ -141,7 +149,7 @@ export function Join() {
     <main className="join-live">
       <header>
         <span className="wordmark">PULSE</span>
-        <span className={`join-connection join-connection--${connection}`}><i />{connection.toUpperCase()} {buffered > 0 ? `· ${buffered} QUEUED` : ""}</span>
+        <span className={`join-connection join-connection--${connection}`}><i />{connectionLabel}{buffered > 0 ? ` · ${buffered} queued` : ""}</span>
       </header>
       <div className="join-live__body">
         <span className="join-kicker">LIVE BODY ENERGY</span>

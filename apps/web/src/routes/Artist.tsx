@@ -110,6 +110,8 @@ export function Artist({ showSlug }: { showSlug: string }) {
   }
 
   const liveCount = counts?.real ?? 0;
+  const simulatedCount = counts?.simulated ?? 0;
+  const totalCount = liveCount + simulatedCount;
   const liveLabel = `${liveCount} live ${liveCount === 1 ? "session" : "sessions"}`;
   const showDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(show.startedAt).toUpperCase();
   return (
@@ -118,8 +120,8 @@ export function Artist({ showSlug }: { showSlug: string }) {
         <a className="wordmark" href="/">PULSE · SET INTELLIGENCE</a>
         <div className="topbar__context">{show.artist} · {show.stage} · {showDate}</div>
         <div className="artist-header-meta">
-          <strong>● {(counts?.simulated ?? 0).toLocaleString()} BANDS</strong>
-          <span className="sample-chip">SAMPLE DATA · real setlist · simulated crowd · {liveLabel}</span>
+          <strong>● {totalCount.toLocaleString()} FANS</strong>
+          <span className="sample-chip">SAMPLE DATA · real setlist · {liveCount.toLocaleString()} real · {simulatedCount.toLocaleString()} simulated</span>
           {debug ? <button className="artist-debug-button" type="button" disabled={regenerating} onClick={async () => { setRegenerating(true); try { await regenerateAnalysis({ showSlug }); } finally { setRegenerating(false); } }}>{regenerating ? "GENERATING…" : "REGENERATE ANALYSIS"}</button> : null}
         </div>
       </header>
@@ -151,9 +153,9 @@ export function Artist({ showSlug }: { showSlug: string }) {
             </div>
           </div>
           <div className="crowd-population">
-            <span>CROWD <b>{(counts?.simulated ?? 0).toLocaleString()} sessions</b></span>
+            <span>CROWD <b>{totalCount.toLocaleString()} sessions</b></span>
             <span className="crowd-population__live">● {liveLabel}</span>
-            <span>· sample data</span>
+            <span>· {simulatedCount.toLocaleString()} simulated</span>
           </div>
           <Trace
             points={trace ?? []}
@@ -201,7 +203,7 @@ export function Artist({ showSlug }: { showSlug: string }) {
 
         <footer className="artist-provenance">
           <span>Setlist · JamBase</span>
-          <span>Sensor data · {(counts?.simulated ?? 0).toLocaleString()} bands, 1 Hz</span>
+          <span>Sensor data · {totalCount.toLocaleString()} fans, 1 Hz · {liveCount.toLocaleString()} real · {simulatedCount.toLocaleString()} simulated</span>
           <span>Live overlay · {liveLabel}</span>
         </footer>
       </div>

@@ -1,8 +1,8 @@
-import { existsSync } from "node:fs";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
+import { loadLocalEnv } from "./load-env.mjs";
 
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+loadLocalEnv();
 const convexUrl = process.env.VITE_CONVEX_URL;
 const ingestUrl = process.env.PULSE_INGEST_URL;
 const ingestKey = process.env.PULSE_INGEST_KEY;

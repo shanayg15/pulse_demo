@@ -120,16 +120,10 @@ p { color: var(--haze); font-size: .9375rem; line-height: 1.55; }
 .song-row__bar i { display: block; height: 100%; background: var(--pulse); }
 .song-row__value { color: var(--bone); text-align: right; }
 
-.share-card { aspect-ratio: 4 / 5; min-height: 470px; padding: 28px; border: 1px solid var(--ink-700); border-radius: var(--r-lg); display: flex; flex-direction: column; background: var(--ink-800); overflow: hidden; }
-.share-card__wordmark { margin-bottom: auto; font-family: "Archivo", sans-serif; font-size: 1rem; font-weight: 800; letter-spacing: .14em; }
-.share-card__time { font-family: "Archivo", sans-serif; font-size: 3.8rem; line-height: .92; font-weight: 800; letter-spacing: -.04em; }
-.share-card__song { margin: 10px 0 24px; color: var(--haze); font-size: .875rem; }
-.share-card svg { width: calc(100% + 56px); height: 120px; margin-left: -28px; }
-.share-card path { fill: none; stroke: var(--pulse); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.share-card p { color: var(--bone); font-size: 1.0625rem; }
-.share-card > span { margin-top: 18px; color: var(--haze-dim); font-family: "JetBrains Mono", monospace; font-size: .625rem; letter-spacing: .12em; }
+.share-card { width: 100%; aspect-ratio: 4 / 5; border: 1px solid var(--ink-700); border-radius: var(--r-lg); display: block; background: var(--ink-800); overflow: hidden; }
 .share-export { min-width: 0; }
 .share-export__button { width: 100%; margin-top: 10px; }
+.share-export__button:disabled { cursor: wait; opacity: .72; }
 
 .empty-state { min-height: 100vh; padding: 15vh var(--gutter); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
 .empty-state h1 { max-width: 12ch; }
@@ -147,6 +141,7 @@ p { color: var(--haze); font-size: .9375rem; line-height: 1.55; }
 .join-start > button { width: min(660px, 100%); min-height: min(65dvh, 560px); margin: auto; padding: 36px; border: 1px solid var(--pulse); border-radius: var(--r-lg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: var(--pulse); color: var(--ink-900); cursor: pointer; }
 .join-start > button:disabled { opacity: .65; cursor: wait; }
 .join-start > button span { max-width: 8ch; font-family: "Archivo", sans-serif; font-size: clamp(3.2rem, 11vw, 7rem); font-weight: 800; line-height: .86; letter-spacing: -.05em; text-align: center; }
+.join-start > button p { max-width: 34ch; margin: 0; color: var(--ink-900); font-size: .9375rem; text-align: center; }
 .join-start > button small { font-family: "JetBrains Mono", monospace; font-size: .6875rem; letter-spacing: .12em; }
 .join-denied { padding: 24px; display: grid; grid-template-rows: auto 1fr; }
 .join-denied > div { width: min(640px, 100%); margin: auto; }

@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { ConvexClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
+import { loadLocalEnv } from "./load-env.mjs";
 
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+loadLocalEnv();
 
 const getArg = (name, fallback) => {
   const index = process.argv.indexOf(`--${name}`);

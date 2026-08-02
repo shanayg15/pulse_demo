@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
 import { ConvexHttpClient } from "convex/browser";
 import { build } from "esbuild";
 import { api } from "../convex/_generated/api.js";
+import { loadLocalEnv } from "./load-env.mjs";
 
 const deriveBundle = await build({
   entryPoints: [new URL("../packages/contract/src/derive.ts", import.meta.url).pathname],
@@ -13,7 +13,7 @@ const deriveBundle = await build({
 const deriveModuleUrl = `data:text/javascript;base64,${Buffer.from(deriveBundle.outputFiles[0].text).toString("base64")}`;
 const { deriveWindow } = await import(deriveModuleUrl);
 
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+loadLocalEnv();
 const convexUrl = process.env.VITE_CONVEX_URL;
 const ingestUrl = process.env.PULSE_INGEST_URL;
 const ingestKey = process.env.PULSE_INGEST_KEY;

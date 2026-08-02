@@ -1,8 +1,8 @@
-import { existsSync } from "node:fs";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
+import { loadLocalEnv } from "./load-env.mjs";
 
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+loadLocalEnv();
 const convexUrl = process.env.VITE_CONVEX_URL;
 if (!convexUrl) throw new Error("VITE_CONVEX_URL is required in .env.local");
 const client = new ConvexHttpClient(convexUrl);

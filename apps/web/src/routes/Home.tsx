@@ -5,8 +5,8 @@ export function Home() {
     <main className="page home-page">
       <header className="topbar"><span className="wordmark">PULSE</span><div className="topbar__context">OUTSIDE LANDS · 2026</div></header>
       <div className="shell">
-        <Eyebrow>System directory</Eyebrow>
-        <h1>ONE SIGNAL. TWO READS.</h1>
+        <Eyebrow>Outside Lands · 2026</Eyebrow>
+        <h1>The concert memory your body wrote.</h1>
         <div className="route-grid">
           <a href="/fan/OSL-HERO-01"><Panel><Eyebrow>Fan</Eyebrow><h2>Your Pulse</h2><p>One body across one complete set.</p></Panel></a>
           <a href="/artist/phoenix-lands-stage-2026"><Panel><Eyebrow>Artist</Eyebrow><h2>Set Intelligence</h2><p>The crowd response against the production.</p></Panel></a>
