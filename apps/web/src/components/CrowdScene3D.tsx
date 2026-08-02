@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState, type MouseEvent, type WheelEvent as ReactWheelEvent } from "react";
 
-export type MapLayer = "body" | "music" | "pyro";
+export type MapLayer = "body" | "lighting" | "music" | "pyro";
 export type ViewMode = "perspective" | "overhead";
 
 export type CrowdZone = Readonly<{
@@ -48,6 +48,9 @@ const VIEW_HEIGHT = 720;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.25;
 const ZOOM_STEP = .25;
+const WASH_COLORS = ["255,79,135", "154,124,255", "91,214,255"] as const;
+const LASER_COLORS = ["91,214,255", "255,79,135", "154,124,255"] as const;
+const FIXTURE_COLORS = ["#5bd6ff", "#9a7cff", "#ff4f87"] as const;
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, value));
@@ -178,6 +181,42 @@ function drawScene(
   }
   context.restore();
 
+  if (props.layers.lighting) {
+    context.save();
+    context.globalCompositeOperation = "screen";
+    const lightStrength = .12 + props.light * .26;
+
+    // Soft cones and floor pools make the light feel volumetric without a 3D engine.
+    for (let lightIndex = 0; lightIndex < 3; lightIndex += 1) {
+      const sweep = Math.sin(props.phase * .17 + lightIndex * 2.2);
+      const target = project(245 + lightIndex * 255 + sweep * 145, 390 + lightIndex * 72, width, height, props.viewMode);
+      const origin = props.viewMode === "perspective"
+        ? { x: width * (.35 + lightIndex * .15), y: height * .145, scale: 1 }
+        : project(350 + lightIndex * 150, 112, width, height, props.viewMode);
+      const poolRadius = (55 + props.light * 72) * target.scale;
+      const color = WASH_COLORS[lightIndex]!;
+      const beamGradient = context.createLinearGradient(origin.x, origin.y, target.x, target.y);
+      beamGradient.addColorStop(0, `rgba(${color},${lightStrength})`);
+      beamGradient.addColorStop(1, `rgba(${color},.012)`);
+      context.beginPath();
+      context.moveTo(origin.x - 3, origin.y);
+      context.lineTo(target.x + poolRadius, target.y);
+      context.lineTo(target.x - poolRadius, target.y);
+      context.closePath();
+      context.fillStyle = beamGradient;
+      context.fill();
+
+      const poolGradient = context.createRadialGradient(target.x, target.y, 0, target.x, target.y, poolRadius);
+      poolGradient.addColorStop(0, `rgba(${color},${lightStrength * .55})`);
+      poolGradient.addColorStop(1, `rgba(${color},0)`);
+      context.beginPath();
+      context.ellipse(target.x, target.y, poolRadius, poolRadius * .3, 0, 0, Math.PI * 2);
+      context.fillStyle = poolGradient;
+      context.fill();
+    }
+    context.restore();
+  }
+
   if (props.layers.music) {
     context.save();
     context.lineWidth = 1.5;
@@ -288,6 +327,30 @@ function drawScene(
     context.restore();
   }
 
+  if (props.layers.lighting) {
+    context.save();
+    context.globalCompositeOperation = "screen";
+    context.lineCap = "round";
+    for (let laserIndex = 0; laserIndex < 6; laserIndex += 1) {
+      const origin = props.viewMode === "perspective"
+        ? { x: width * (.32 + laserIndex * .072), y: height * .142, scale: 1 }
+        : project(320 + laserIndex * 72, 112, width, height, props.viewMode);
+      const sweep = Math.sin(props.phase * .21 + laserIndex * 1.35);
+      const target = project(500 + sweep * (300 + (laserIndex % 2) * 90), 620 - (laserIndex % 3) * 82, width, height, props.viewMode);
+      const color = LASER_COLORS[laserIndex % LASER_COLORS.length]!;
+      const pulse = .9 + Math.sin(props.phase * .31 + laserIndex) * .1;
+      context.beginPath();
+      context.moveTo(origin.x, origin.y);
+      context.lineTo(target.x, target.y);
+      context.strokeStyle = `rgba(${color},${(.42 + props.light * .5) * pulse})`;
+      context.lineWidth = .75 + props.light * .9;
+      context.shadowColor = `rgba(${color},.72)`;
+      context.shadowBlur = 5 + props.light * 7;
+      context.stroke();
+    }
+    context.restore();
+  }
+
   const stageTop = props.viewMode === "perspective"
     ? [
       { x: width * .32, y: height * .055, scale: 1 },
@@ -318,6 +381,21 @@ function drawScene(
   context.fillStyle = "#f5f2ed";
   context.font = "700 9px JetBrains Mono, monospace";
   context.fillText("STAGE", width / 2, stageTop[0]!.y + 25);
+
+  if (props.layers.lighting) {
+    for (let fixtureIndex = 0; fixtureIndex < 8; fixtureIndex += 1) {
+      const x = width * (.32 + fixtureIndex * .052);
+      const y = props.viewMode === "perspective" ? height * .145 : height * .155;
+      context.save();
+      context.beginPath();
+      context.arc(x, y, 1.5 + props.light * 1.4, 0, Math.PI * 2);
+      context.fillStyle = FIXTURE_COLORS[fixtureIndex % FIXTURE_COLORS.length]!;
+      context.shadowColor = context.fillStyle;
+      context.shadowBlur = 8 + props.light * 10;
+      context.fill();
+      context.restore();
+    }
+  }
 
   if (props.layers.pyro) {
     for (let pyroIndex = 0; pyroIndex < 6; pyroIndex += 1) {

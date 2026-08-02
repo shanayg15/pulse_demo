@@ -363,6 +363,7 @@ p { color: var(--haze); font-size: .9375rem; line-height: 1.55; }
 .guide-person::before { content: ""; width: 5px; height: 5px; position: absolute; top: 0; left: 3.5px; border-radius: 50%; background: var(--pulse); }
 .guide-person::after { content: ""; width: 10px; height: 6px; position: absolute; bottom: 0; left: 1px; border-radius: 7px 7px 2px 2px; background: var(--pulse); clip-path: polygon(32% 0,68% 0,100% 100%,0 100%); }
 .guide-height::before { content: ""; width: 2px; height: 12px; position: absolute; bottom: 0; left: 5px; background: linear-gradient(transparent,var(--pulse)); }
+.guide-light { background: linear-gradient(100deg,transparent 20%,#5bd6ff 48%,transparent 75%); clip-path: polygon(44% 0,56% 0,100% 100%,0 100%); transform: rotate(-18deg); filter: drop-shadow(0 0 3px rgba(91,214,255,.7)); }
 .guide-wave { border: 1px solid var(--signal); border-radius: 50%; transform: scaleY(.5); }
 .guide-pyro { clip-path: polygon(50% 0,100% 100%,0 100%); background: var(--beam); }
 .crowd-map { position: relative; overflow: hidden; }

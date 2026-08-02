@@ -31,7 +31,7 @@ const FANS: readonly CrowdFan[] = ZONES.flatMap((zone, zoneIndex) => Array.from(
   response: .72 + seeded(zoneIndex * 2_000 + index * 3) * .56,
 }))).sort((a, b) => a.y - b.y);
 
-const LAYER_LABELS: Readonly<Record<MapLayer, string>> = { body: "People", music: "Music", pyro: "Pyro" };
+const LAYER_LABELS: Readonly<Record<MapLayer, string>> = { body: "People", lighting: "Lights", music: "Music", pyro: "Pyro" };
 
 const PYRO_BY_LIGHTING = {
   build: { label: "Cold spark rise", icon: "✦", position: .82 },
@@ -64,7 +64,7 @@ export function CrowdMap() {
   const [speed, setSpeed] = useState(1);
   const [viewMode, setViewMode] = useState<ViewMode>("perspective");
   const [selectedZoneId, setSelectedZoneId] = useState("front-pit");
-  const [layers, setLayers] = useState<Record<MapLayer, boolean>>({ body: true, music: true, pyro: true });
+  const [layers, setLayers] = useState<Record<MapLayer, boolean>>({ body: true, lighting: true, music: true, pyro: true });
   const selectZone = useCallback((zoneId: string) => setSelectedZoneId(zoneId), []);
 
   useEffect(() => {
@@ -147,7 +147,7 @@ export function CrowdMap() {
                   <button className={viewMode === "overhead" ? "is-active" : ""} type="button" aria-pressed={viewMode === "overhead"} onClick={() => setViewMode("overhead")}>Overhead</button>
                 </div>
                 <div className="map-layers" aria-label="Map layers">
-                  {(["body", "music", "pyro"] as const).map((layer) => (
+                  {(["body", "lighting", "music", "pyro"] as const).map((layer) => (
                     <button className={layers[layer] ? "is-active" : ""} type="button" aria-pressed={layers[layer]} onClick={() => toggleLayer(layer)} key={layer}>{LAYER_LABELS[layer]}</button>
                   ))}
                 </div>
@@ -157,6 +157,7 @@ export function CrowdMap() {
             <div className="map-reading-guide" aria-label="How to read the map">
               <span><i className="guide-person" /> Each figure = one person</span>
               <span><i className="guide-height" /> Taller = more movement</span>
+              <span><i className="guide-light" /> Lasers = live lighting</span>
               <span><i className="guide-wave" /> Rings = music</span>
               <span><i className="guide-pyro" /> Flash = pyro</span>
             </div>
