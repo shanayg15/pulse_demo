@@ -360,7 +360,8 @@ p { color: var(--haze); font-size: .9375rem; line-height: 1.55; }
 .map-reading-guide { min-height: 44px; padding: 8px 18px; border-bottom: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 10px 22px; color: var(--haze-dim); background: rgba(255,255,255,.015); font-family: "JetBrains Mono",monospace; font-size: .52rem; letter-spacing: .04em; }
 .map-reading-guide span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .map-reading-guide i { width: 12px; height: 12px; position: relative; display: inline-block; flex: 0 0 auto; }
-.guide-person::before { content: ""; width: 3px; height: 8px; position: absolute; bottom: 0; left: 5px; background: var(--pulse); box-shadow: 0 -4px 0 -1px var(--pulse); }
+.guide-person::before { content: ""; width: 5px; height: 5px; position: absolute; top: 0; left: 3.5px; border-radius: 50%; background: var(--pulse); }
+.guide-person::after { content: ""; width: 10px; height: 6px; position: absolute; bottom: 0; left: 1px; border-radius: 7px 7px 2px 2px; background: var(--pulse); clip-path: polygon(32% 0,68% 0,100% 100%,0 100%); }
 .guide-height::before { content: ""; width: 2px; height: 12px; position: absolute; bottom: 0; left: 5px; background: linear-gradient(transparent,var(--pulse)); }
 .guide-wave { border: 1px solid var(--signal); border-radius: 50%; transform: scaleY(.5); }
 .guide-pyro { clip-path: polygon(50% 0,100% 100%,0 100%); background: var(--beam); }

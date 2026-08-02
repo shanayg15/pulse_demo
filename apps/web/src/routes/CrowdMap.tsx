@@ -29,7 +29,7 @@ const FANS: readonly CrowdFan[] = ZONES.flatMap((zone, zoneIndex) => Array.from(
   x: zone.x + 18 + seeded(zoneIndex * 1_000 + index * 2) * (zone.width - 36),
   y: zone.y + 18 + seeded(zoneIndex * 1_000 + index * 2 + 1) * (zone.height - 36),
   response: .72 + seeded(zoneIndex * 2_000 + index * 3) * .56,
-})));
+}))).sort((a, b) => a.y - b.y);
 
 const LAYER_LABELS: Readonly<Record<MapLayer, string>> = { body: "People", music: "Music", pyro: "Pyro" };
 
@@ -128,7 +128,7 @@ export function CrowdMap() {
           <div>
             <Eyebrow>3D crowd simulation · Lands End</Eyebrow>
             <h1>Understand the<br /><em>whole crowd.</em></h1>
-            <p className="map-masthead__lede">Every marker is one wristband. Height shows movement; brightness shows intensity.</p>
+            <p className="map-masthead__lede">Every figure is one crowd member. Height shows movement; brightness shows intensity.</p>
           </div>
           <div className="map-now">
             <span>NOW PLAYING · SONG {currentSong.order}/14</span>
@@ -140,7 +140,7 @@ export function CrowdMap() {
         <div className="map-workspace">
           <section className="crowd-map-panel" aria-label="Interactive crowd map">
             <header className="crowd-map-panel__toolbar">
-              <div className="map-toolbar-status"><span className="map-status-dot" /> LIVE CROWD <b>250 WRISTBANDS</b></div>
+              <div className="map-toolbar-status"><span className="map-status-dot" /> LIVE CROWD <b>250 PEOPLE IN VIEW</b></div>
               <div className="map-toolbar-controls">
                 <div className="map-view-toggle" aria-label="Map viewpoint">
                   <button className={viewMode === "perspective" ? "is-active" : ""} type="button" aria-pressed={viewMode === "perspective"} onClick={() => setViewMode("perspective")}>3D view</button>
@@ -155,7 +155,7 @@ export function CrowdMap() {
             </header>
 
             <div className="map-reading-guide" aria-label="How to read the map">
-              <span><i className="guide-person" /> One marker = one person</span>
+              <span><i className="guide-person" /> Each figure = one person</span>
               <span><i className="guide-height" /> Taller = more movement</span>
               <span><i className="guide-wave" /> Rings = music</span>
               <span><i className="guide-pyro" /> Flash = pyro</span>

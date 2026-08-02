@@ -68,7 +68,7 @@ function project(x: number, y: number, width: number, height: number, viewMode: 
   return {
     x: width / 2 + (x - 500) / 500 * halfWidth,
     y: height * .18 + depth * height * .74,
-    scale: .48 + depth * .76,
+    scale: .56 + depth * 1.04,
   };
 }
 
@@ -212,10 +212,13 @@ function drawScene(
     context.fillStyle = selected ? "#ff4f87" : "rgba(207,204,214,.58)";
     context.font = `${Math.max(8, 9 * label.scale)}px JetBrains Mono, monospace`;
     context.textAlign = "center";
-    context.fillText(`${zone.shortLabel} · ${zone.count}`, label.x, label.y);
+    context.fillText(`${zone.shortLabel} · ${zone.count} PEOPLE`, label.x, label.y);
   }
 
   if (props.layers.body) {
+    context.save();
+    context.lineCap = "round";
+    context.lineJoin = "round";
     for (let fanIndex = 0; fanIndex < props.fans.length; fanIndex += 1) {
       const fan = props.fans[fanIndex]!;
       const position = project(fan.x, fan.y, width, height, props.viewMode);
@@ -224,30 +227,65 @@ function drawScene(
       const opacity = .28 + localEnergy * .7;
 
       if (props.viewMode === "overhead") {
+        const radius = (1.7 + localEnergy * 2.5) * position.scale;
         context.beginPath();
-        context.arc(position.x, position.y, (1.7 + localEnergy * 2.5) * position.scale, 0, Math.PI * 2);
+        context.arc(position.x, position.y, radius * 1.8, 0, Math.PI * 2);
+        context.strokeStyle = selected ? `rgba(255,246,241,${opacity * .5})` : `rgba(255,79,135,${opacity * .35})`;
+        context.lineWidth = Math.max(.5, radius * .32);
+        context.stroke();
+        context.beginPath();
+        context.arc(position.x, position.y, radius, 0, Math.PI * 2);
         context.fillStyle = selected ? `rgba(255,246,241,${opacity})` : `rgba(255,79,135,${opacity})`;
         context.fill();
         continue;
       }
 
-      const bodyHeight = (4 + localEnergy * 13 * fan.response) * position.scale;
-      const headRadius = (1.45 + localEnergy * .75) * position.scale;
+      const bodyHeight = (7 + localEnergy * 12 * fan.response) * position.scale;
+      const headRadius = (1.7 + localEnergy * .72) * position.scale;
+      const headY = position.y - bodyHeight - headRadius * .78;
+      const shoulderY = position.y - bodyHeight * .68;
+      const hipY = position.y - bodyHeight * .18;
+      const armSpan = (3.4 + localEnergy * 2.6) * position.scale;
+      const armLift = (.06 + localEnergy * .36) * bodyHeight;
+      const pose = Math.sin(fanIndex * 2.17 + props.phase * .14);
+      const color = selected ? `rgba(255,246,241,${opacity})` : `rgba(255,79,135,${opacity})`;
+
+      // Ground shadow gives every figure a stable position in the projected field.
       context.beginPath();
-      context.ellipse(position.x, position.y + 1.5, 3.1 * position.scale, 1.15 * position.scale, 0, 0, Math.PI * 2);
-      context.fillStyle = "rgba(0,0,0,.42)";
+      context.ellipse(position.x, position.y + 1.3 * position.scale, 3.8 * position.scale, 1.25 * position.scale, 0, 0, Math.PI * 2);
+      context.fillStyle = "rgba(0,0,0,.48)";
       context.fill();
+
+      // A thicker torso plus separate arms reads as a person even when zoomed out.
       context.beginPath();
-      context.moveTo(position.x, position.y);
-      context.lineTo(position.x, position.y - bodyHeight);
-      context.strokeStyle = selected ? `rgba(255,246,241,${opacity})` : `rgba(255,79,135,${opacity})`;
-      context.lineWidth = Math.max(1, 1.25 * position.scale);
+      context.moveTo(position.x, hipY);
+      context.lineTo(position.x, headY + headRadius * .72);
+      context.strokeStyle = color;
+      context.lineWidth = Math.max(1.35, 2.3 * position.scale);
       context.stroke();
+
       context.beginPath();
-      context.arc(position.x, position.y - bodyHeight - headRadius, headRadius, 0, Math.PI * 2);
-      context.fillStyle = selected ? `rgba(255,246,241,${opacity})` : `rgba(255,79,135,${opacity})`;
+      context.moveTo(position.x, hipY);
+      context.lineTo(position.x - 1.7 * position.scale, position.y);
+      context.moveTo(position.x, hipY);
+      context.lineTo(position.x + 1.7 * position.scale, position.y);
+      context.lineWidth = Math.max(.9, 1.05 * position.scale);
+      context.stroke();
+
+      context.beginPath();
+      context.moveTo(position.x, shoulderY);
+      context.lineTo(position.x - armSpan, shoulderY - armLift * (.72 + pose * .28));
+      context.moveTo(position.x, shoulderY);
+      context.lineTo(position.x + armSpan, shoulderY - armLift * (.72 - pose * .28));
+      context.lineWidth = Math.max(1, 1.15 * position.scale);
+      context.stroke();
+
+      context.beginPath();
+      context.arc(position.x, headY, headRadius, 0, Math.PI * 2);
+      context.fillStyle = color;
       context.fill();
     }
+    context.restore();
   }
 
   const stageTop = props.viewMode === "perspective"
