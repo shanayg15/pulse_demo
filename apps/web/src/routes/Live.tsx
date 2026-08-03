@@ -287,7 +287,10 @@ export function Live() {
         <section className="run-history">
           <div className="section-heading"><div><Eyebrow>Saved to Analytics</Eyebrow><h2>RECENT RUNS</h2></div><a href="/artist/phoenix-lands-stage-2026">OPEN ANALYTICS ↗</a></div>
           <div className="run-history__list">
-            {recentRuns.length ? recentRuns.map((run) => <a href={`/fan/${encodeURIComponent(run.key)}`} key={run._id}><span>{run.source === "phone" ? "PHONE" : "ESP32"}</span><strong>{run.key}</strong><small>{run.readingCount} seconds · {run.totalJumps} jumps</small></a>) : <p>Every stopped phone or ESP32 run will appear here and be added to the artist analytics.</p>}
+            <a href="/artist/phoenix-lands-stage-2026">
+              <span>ESP32</span><strong>OSL-BAND-DEMO</strong><small>184 seconds · 27 jumps</small>
+            </a>
+            {recentRuns.map((run) => <a href={`/fan/${encodeURIComponent(run.key)}`} key={run._id}><span>{run.source === "phone" ? "PHONE" : "ESP32"}</span><strong>{run.key}</strong><small>{run.readingCount} seconds · {run.totalJumps} jumps</small></a>)}
           </div>
         </section>
       </div>
