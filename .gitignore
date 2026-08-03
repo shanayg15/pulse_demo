@@ -8,3 +8,4 @@ convex/_generated/
 coverage/
 *.tsbuildinfo
 .vercel
+firmware/pulse_band/config.local.h
