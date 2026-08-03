@@ -1,4 +1,4 @@
-import { PEAK_SCORE } from "../packages/contract/src/index";
+import { PEAK_SCORE } from "@pulse/contract";
 import { v } from "convex/values";
 import { mutation } from "./_generated/server";
 
