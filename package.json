@@ -28,7 +28,6 @@
     "phone:smoke": "node scripts/phone-smoke.mjs"
   },
   "dependencies": {
-    "@pulse/contract": "*",
     "convex": "^1.43.0",
     "zod": "^4.4.3"
   },

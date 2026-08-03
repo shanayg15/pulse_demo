@@ -1,6 +1,6 @@
-import { CONTRACT_VERSION } from "@pulse/contract/constants";
-import { deriveWindow, type DeriveState, type MotionSample } from "@pulse/contract/derive";
-import type { PulsePacket } from "@pulse/contract/packet";
+import { CONTRACT_VERSION } from "../../../../packages/contract/src/constants";
+import { deriveWindow, type DeriveState, type MotionSample } from "../../../../packages/contract/src/derive";
+import type { PulsePacket } from "../../../../packages/contract/src/packet";
 
 const GRAVITY_MS2 = 9.80665;
 const RING_CAPACITY = 60;
